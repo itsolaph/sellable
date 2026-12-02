@@ -26,11 +26,17 @@ export interface PoolInfo {
   /** Pool fee in percent (0.3 means 0.3%). Null when CoinGecko does not report it. */
   feePct: number | null;
   model: PoolModel;
+  /** 24h traded volume in USD from the same pools/multi payload. Null when absent. */
+  volume24hUsd: number | null;
   /** True for the pool chosen as the deepest for this token. */
   deepest: boolean;
   source: SourceRef;
 }
 
+/**
+ * ok: nothing found. issuer-control: a live mint or freeze authority, shown as a
+ * caution and never subtracted. frozen / honeypot: the only hard zeros.
+ */
 export type SecurityVerdict =
   | 'ok'
   | 'issuer-control'
@@ -45,15 +51,22 @@ export interface SecurityInfo {
   frozenShare: number;
   holders: number | null;
   verdict: SecurityVerdict;
-  /** True when the token is treated as worth $0 cashable. */
+  /** True only when every account is frozen or the token is a reported honeypot. */
   hardZero: boolean;
+  /** True when the creator can still mint more or freeze accounts. A caution only. */
+  issuerRisk: boolean;
   note: string | null;
   source: SourceRef;
 }
 
+/**
+ * pool: priced against one indexed pool. cash: USDC or USDT, 1:1. major: SOL,
+ * sold on the deep SOL/USDC market. blocked: every account frozen, or a honeypot.
+ */
 export type ExitStatus =
   | 'pool'
   | 'cash'
+  | 'major'
   | 'no-pool'
   | 'blocked'
   | 'no-mark'
@@ -69,7 +82,7 @@ export interface CgExit {
   impactPct: number | null;
   /** (marked - out) / marked, percent. */
   haircutPct: number;
-  model: 'constant-product' | 'cash' | 'jupiter' | 'none';
+  model: 'constant-product' | 'cash' | 'major' | 'jupiter' | 'none';
   /** USD value of the token side of the pool used for the estimate. */
   tokenSideUsd: number | null;
   feePct: number | null;
@@ -138,13 +151,27 @@ export interface EmptyAccount {
 }
 
 export interface Totals {
+  /** What wallets show: price times balance over the weighed rows. */
   markedUsd: number;
+  /** What you'd actually get if every weighed row were sold now. */
   cashableUsd: number;
+  /** lostUsd as a share of markedUsd, percent. */
   haircutPct: number;
-  /** Marked value that cannot exit under 10% impact, including hard zeros. */
-  lockedUsd: number;
-  lockedPct: number;
-  /** Marked value treated as $0 by token security. */
+  /** markedUsd - cashableUsd. Always lostToThinPoolsUsd + unsellableUsd. */
+  lostUsd: number;
+  /** Price drop and pool fee on rows that do sell. */
+  lostToThinPoolsUsd: number;
+  /** Marked value of rows, or frozen parts of rows, that get nothing. */
+  unsellableUsd: number;
+  unsellableCount: number;
+  /** Rows that would sell but drop the price 10% or more. A label, not a loss. */
+  hardToSellCount: number;
+  /** Marked value of those rows. */
+  hardToSellUsd: number;
+  /** Rows whose creator can still mint more or freeze. A caution, never subtracted. */
+  issuerRiskCount: number;
+  issuerRiskUsd: number;
+  /** Marked value treated as $0 by token security (all frozen, or honeypot). */
   blockedUsd: number;
   blockedCount: number;
   /** Scope rows CoinGecko could not mark, or could not find a pool for. */
@@ -155,8 +182,14 @@ export interface Totals {
   /** Marked value of the dust rows, at last mark. Not counted in markedUsd. */
   dustMarkedUsd: number;
   weighedCount: number;
-  deadCount: number;
-  /** Rows with a CoinGecko estimate and a Jupiter quote, same holdings both sides. */
+  /** Rows Jupiter quoted successfully, including those it priced on its own. */
+  routedCount: number;
+  /** Rows that got a Jupiter check at all. */
+  checkedCount: number;
+  /**
+   * Rows with an independent CoinGecko-side estimate and a Jupiter quote. Rows
+   * priced by the Jupiter fallback are left out: they agree by construction.
+   */
   comparedCount: number;
   cgComparedUsd: number;
   jupComparedUsd: number;
@@ -182,6 +215,14 @@ export interface Portfolio {
 export interface Report extends Portfolio {
   totals: Totals;
   finishedAt: string;
+}
+
+/** The last completed report for an example wallet, served while a live one runs. */
+export interface SampleSnapshot {
+  address: string;
+  /** When that report finished, ISO. */
+  savedAt: string;
+  report: Report;
 }
 
 export interface LadderRung {

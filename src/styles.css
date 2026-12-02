@@ -1,5 +1,5 @@
 /* Hallmark · shape: weighbridge station (headline, instrument, printed ticket, ruled manifest) · genre: editorial · theme: custom · job: try · idea: "a wallet is weighed like a truck at a scrap yard: gross, tare, net" · vibe: "galvanised steel, printed ticket, one red needle"
- * paper: #D9DED7 · accent: #C8401F · display: Barlow Condensed · body: Barlow · hero: marked over cashable, cashable at 132px in lead red · nav: one rail with wordmark, SOL mark, CoinGecko credit · footer: steel-deep mast with attribution · imagery: none, the instrument and the ticket are drawn · signature: the beam scale that tilts with the real haircut
+ * paper: #D9DED7 · accent: #C8401F · display: Barlow Condensed · body: Barlow · hero: what wallets show over what you'd get, the get figure at 132px in ink, red only on the amount lost · nav: one rail with wordmark, SOL mark, CoinGecko credit · footer: steel-deep mast with attribution · imagery: none, the instrument and the ticket are drawn · signature: the beam scale that tilts with the real haircut
  * axes: steel/condensed/lead-red · posture: instrument over document · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P_ balance reads as a scale, not a chart · H_ gross and net are the same object at two weights · E_ one red, only where money is lost · S_ the ticket carries the arithmetic · R_ no cards anywhere · V_ the beam moves with data · weakest: the dust tail, handled as one quiet ruled line rather than a second table */
 
@@ -257,7 +257,7 @@ main {
   font-size: var(--fs-net);
   line-height: 0.86;
   letter-spacing: -0.025em;
-  color: var(--signal);
+  color: var(--ink);
   min-height: 0.9em;
   overflow-wrap: break-word;
   min-width: 0;
@@ -270,9 +270,31 @@ main {
   max-width: 44ch;
 }
 
+.fig-snapshot {
+  margin-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  color: var(--brass);
+}
+
+.fig-snapshot[hidden],
+.fig-caution[hidden],
+.example-tag[hidden] {
+  display: none;
+}
+
+.fig-caution {
+  margin-top: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--brass);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+  max-width: 52ch;
+}
+
 .fig-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
   margin-top: var(--space-5);
   padding-top: var(--space-3);
@@ -298,10 +320,41 @@ main {
   margin-top: var(--space-1);
 }
 
+.strip-value.strip-loss {
+  color: var(--signal);
+}
+
+.weigh-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.entry {
+  margin-top: var(--space-5);
+}
+
+.example-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.example-tag span {
+  font-family: var(--font-display);
+  font-size: var(--fs-16);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
 .weigh-form {
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-5);
 }
 
 .weigh-form input {
@@ -729,7 +782,7 @@ main {
 
 .ticket-line.total dd {
   font-weight: 500;
-  color: var(--signal);
+  color: var(--ink);
 }
 
 .ticket-line .neg {
@@ -871,39 +924,103 @@ main {
 }
 
 .col-token {
-  width: 20%;
+  width: 46%;
 }
 
-.manifest-table th:nth-child(2),
-.manifest-table td:nth-child(2) {
-  width: 11%;
+.manifest-table th.num {
+  width: 18%;
+  white-space: normal;
 }
 
-.manifest-table th:nth-child(3),
-.manifest-table td:nth-child(3),
-.manifest-table th:nth-child(4),
-.manifest-table td:nth-child(4) {
-  width: 12%;
+.manifest-table td.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.manifest-table th:nth-child(5),
-.manifest-table td:nth-child(5) {
-  width: 9%;
+.m-short {
+  display: none;
 }
 
-.manifest-table th:nth-child(6),
-.manifest-table td:nth-child(6) {
-  width: 8%;
+.lost-cell .loss {
+  color: var(--signal);
 }
 
-.manifest-table th:nth-child(7),
-.manifest-table td:nth-child(7) {
-  width: 16%;
+.lost-pct {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-faint);
 }
 
-.manifest-table th:nth-child(8),
-.manifest-table td:nth-child(8) {
-  width: 12%;
+.manifest-table tbody tr.detail-row td {
+  padding: 0 0 var(--space-4) 30px;
+  background: color-mix(in srgb, var(--steel-deep) 18%, transparent);
+}
+
+.manifest-table tbody tr.detail-row:hover td {
+  background: color-mix(in srgb, var(--steel-deep) 18%, transparent);
+}
+
+.row-detail {
+  padding-top: var(--space-3);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-2) var(--space-5);
+}
+
+.detail-list dt {
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.detail-list dd {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.detail-note {
+  margin-top: var(--space-2);
+  max-width: 72ch;
+}
+
+.detail-sources {
+  margin-top: var(--space-2);
+  font-size: var(--fs-12);
+}
+
+.token-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 100%;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.token-toggle:hover .token-symbol {
+  text-decoration-color: var(--signal);
+}
+
+.token-chevron {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.token-chevron::after {
+  content: " ▾";
+}
+
+.token-toggle[aria-expanded="true"] .token-chevron::after {
+  content: " ▴";
 }
 
 .token-cell {
@@ -976,32 +1093,20 @@ main {
 }
 
 .flag {
-  font-family: inherit;
   font-size: 11px;
   line-height: 1.3;
   color: var(--ink-soft);
-  background: none;
-  border: 0;
   border-bottom: 1px solid var(--rule);
-  padding: 0;
-  cursor: pointer;
 }
 
-.flag:hover {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
+.flag.warn {
+  color: color-mix(in srgb, var(--brass) 80%, var(--ink));
+  border-bottom-color: color-mix(in srgb, var(--brass) 50%, transparent);
 }
 
 .flag.hard {
   color: var(--signal);
   border-bottom-color: color-mix(in srgb, var(--signal) 45%, transparent);
-}
-
-.num-cell {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
 }
 
 .src {
@@ -1026,61 +1131,14 @@ main {
 }
 
 .cash-cell .no-bid {
-  color: var(--signal);
+  color: var(--ink-soft);
+  font-family: var(--font-body);
   font-weight: 500;
+  white-space: normal;
 }
 
 .cash-cell .cash-ok {
   color: var(--ink);
-}
-
-.cut-cell .heavy {
-  color: var(--signal);
-  font-weight: 500;
-}
-
-.pool-cell {
-  font-size: var(--fs-12);
-  color: var(--ink-soft);
-  line-height: 1.35;
-}
-
-.pool-name {
-  display: block;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pool-reserve {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-faint);
-}
-
-.check-cell {
-  font-size: var(--fs-12);
-  color: var(--ink-soft);
-}
-
-.check-cell .check-value {
-  font-family: var(--font-mono);
-  color: var(--ink);
-}
-
-.check-cell .check-sub {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.check-cell .check-bad {
-  color: var(--signal);
-}
-
-.check-cell .check-skip {
-  color: var(--ink-faint);
 }
 
 .empty-state {
@@ -1177,6 +1235,37 @@ main {
 
 .rent-summary {
   font-size: var(--fs-14);
+}
+
+.rent-summary[hidden] {
+  display: none;
+}
+
+.rent-count-line {
+  margin-top: var(--space-2);
+}
+
+.rent-note:empty {
+  display: none;
+}
+
+.receipt-sums {
+  margin-top: var(--space-3);
+  display: grid;
+  gap: 2px;
+}
+
+.receipt-sums div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.receipt-sums dt {
+  color: var(--ink-soft);
+}
+
+.receipt-sums .neg {
+  color: var(--signal);
 }
 
 .rent-summary strong {
@@ -1545,7 +1634,7 @@ main {
   font-family: var(--font-display);
   font-size: var(--fs-28);
   font-weight: 700;
-  color: var(--signal);
+  color: var(--ink);
 }
 
 .receipt-line {
@@ -1618,104 +1707,6 @@ main {
     order: 1;
   }
 
-  .manifest-table {
-    table-layout: auto;
-  }
-
-  .manifest-table thead {
-    display: none;
-  }
-
-  .manifest-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--steel-deep);
-  }
-
-  .manifest-table td {
-    display: block;
-    width: auto;
-    border: 0;
-    padding: 0;
-    min-width: 0;
-    text-align: left;
-    font-size: var(--fs-14);
-  }
-
-  .manifest-table td.num {
-    text-align: left;
-    padding-right: 0;
-  }
-
-  .manifest-table td::before {
-    content: attr(data-label);
-    display: block;
-    font-size: 10px;
-    line-height: 1.4;
-    color: var(--ink-faint);
-    font-family: var(--font-body);
-  }
-
-  .manifest-table td.cell-token {
-    grid-column: 1 / -1;
-  }
-
-  .manifest-table td.cell-token::before {
-    content: none;
-  }
-
-  .manifest-table td.pool-cell {
-    grid-column: 1 / -1;
-    width: auto;
-    max-width: none;
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    overflow: hidden;
-  }
-
-  .manifest-table td.pool-cell::before {
-    content: none;
-  }
-
-  .manifest-table td.pool-cell .pool-name {
-    flex: 1 1 auto;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .manifest-table td.pool-cell .pool-reserve {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .manifest-table td.check-cell {
-    grid-column: 1 / -1;
-    width: auto;
-    max-width: none;
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-  }
-
-  .manifest-table td.check-cell::before {
-    content: "jupiter check";
-    margin-right: var(--space-2);
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
-  .manifest-table td.check-cell > * {
-    white-space: nowrap;
-  }
-
   .row-enter {
     animation: none;
   }
@@ -1728,6 +1719,67 @@ main {
 
   .rail-note {
     display: none;
+  }
+
+  /* On a phone the address box comes first, then the numbers. */
+  .entry {
+    order: -1;
+    margin-top: 0;
+    margin-bottom: var(--space-5);
+  }
+
+  /* Four columns that fit 390px: compact money, narrower token column. */
+  .col-token {
+    width: 37%;
+  }
+
+  .manifest-table th.num {
+    width: 21%;
+  }
+
+  .manifest-table th {
+    font-size: 11px;
+    line-height: 1.25;
+    padding-right: var(--space-1);
+  }
+
+  .manifest-table th.num,
+  .manifest-table td.num {
+    padding-right: var(--space-1);
+  }
+
+  .manifest-table td {
+    font-size: var(--fs-13);
+    padding-right: var(--space-1);
+  }
+
+  .manifest-table td.num {
+    font-size: var(--fs-12);
+  }
+
+  .m-full {
+    display: none;
+  }
+
+  .m-short {
+    display: inline;
+  }
+
+  .token-mark {
+    display: none;
+  }
+
+  .token-toggle {
+    flex-wrap: wrap;
+    gap: 0 var(--space-1);
+  }
+
+  .manifest-table tbody tr.detail-row td {
+    padding-left: var(--space-2);
+  }
+
+  .fig-mark {
+    font-size: var(--fs-28);
   }
 
   .weigh-form {
@@ -1744,10 +1796,6 @@ main {
 
   .fig-strip {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .fig-strip > div:last-child {
-    grid-column: 1 / -1;
   }
 
   #scale {

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "tsx scripts/smoke.ts",
+    "snapshot": "tsx scripts/snapshot.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

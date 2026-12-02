@@ -45,6 +45,20 @@ export function shortAddress(a: string, head = 4, tail = 4): string {
   return `${a.slice(0, head)}…${a.slice(-tail)}`;
 }
 
+/** Day, month and time, for a snapshot that may be from an earlier day. */
+export function stamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    timeZoneName: 'short',
+  });
+}
+
 export function clock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';

@@ -6,11 +6,14 @@ import { getReport, streamReport, type StreamEvent } from './report.js';
 import { quoteToUsdc } from './jupiter.js';
 import { isValidAddress, USDC_MINT } from './solana.js';
 import { buildRentTransaction, sendSignedTransaction } from './rent.js';
+import { getSampleSnapshot, loadSampleCache, rememberReport } from './samples.js';
 import { haircutPct } from '../shared/exit.js';
 import type { LadderRung } from '../shared/types.js';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
+
+const loadedSamples = loadSampleCache();
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -32,10 +35,11 @@ app.get('/api/report/:address', async (req, res) => {
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
   try {
     const report = await getReport(address, { scopeLimit: limit });
+    if (limit === undefined) rememberReport(report);
     res.json(report);
   } catch (error) {
     res.status(502).json({
-      error: error instanceof Error ? error.message : 'The weigh failed.',
+      error: error instanceof Error ? error.message : 'The check failed.',
     });
   }
 });
@@ -69,7 +73,11 @@ app.get('/api/stream/:address', (req, res) => {
     clearInterval(ping);
   });
 
-  void streamReport(address, send, controller.signal).finally(() => {
+  // An example wallet paints at once from its last completed report, then refreshes.
+  const snapshot = getSampleSnapshot(address);
+  if (snapshot) send('snapshot', snapshot);
+
+  void streamReport(address, send, controller.signal, rememberReport).finally(() => {
     clearInterval(ping);
     if (!controller.signal.aborted) res.end();
   });
@@ -164,5 +172,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 app.listen(config.port, () => {
-  console.log(`sellable api on http://127.0.0.1:${config.port} (plan ${config.plan})`);
+  console.log(
+    `sellable api on http://127.0.0.1:${config.port} (plan ${config.plan}, ${loadedSamples} example snapshot${loadedSamples === 1 ? '' : 's'} loaded)`,
+  );
 });

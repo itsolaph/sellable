@@ -1,8 +1,8 @@
 /**
- * The beam scale. One SVG, driven by three numbers: what the bag is marked at,
- * what it would cash out, and the haircut that separates them.
+ * The beam scale. One SVG, driven by three numbers: what wallets show, what
+ * selling would pay, and the share lost between them.
  *
- * The beam rotates by clamp(haircut, 0, 50) * 0.5 degrees, so a 20% haircut is a
+ * The beam rotates by clamp(lost %, 0, 50) * 0.5 degrees, so 20% lost is a
  * 10 degree tilt. The needle sweeps a dial above the pivot. Both are updated by
  * attribute, never by CSS width/height.
  */

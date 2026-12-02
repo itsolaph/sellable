@@ -1,180 +1,181 @@
 # Sellable
 
-A Solana wallet, weighed. Paste an address (or connect a wallet) and see what the
-wallet would actually pay out if everything were sold now, which is not the same
-number as price times balance.
+Paste a Solana wallet address and see what it would actually pay out if you sold
+everything now, next to the value wallet apps show (price times balance).
 
 **Live:** [sellable.onrender.com](https://sellable.onrender.com) (free tier: the first load after a quiet spell takes about a minute to wake).
 
-![The weighbridge: marked value struck through, cashable value below it, and the beam scale tilted by the real haircut](docs/hero.png)
+![The hero: what wallets show, struck through, over what you'd actually get, with the scale tilted by the share lost when selling](docs/hero.png)
 
-Most wallets show a portfolio value that assumes you can sell the whole balance at
-the quoted price. For a long-tail wallet that is not true. A token with $9,000 of
-balance against a $600,000 pool loses 3% on the way out; a token with a live pool but
-a freeze authority is worth nothing; a token with no pool at all is worth nothing
-today, whoever else might want it tomorrow. Sellable prices every row against the
-pool that would actually absorb the sale, then cross-checks the biggest rows against
-a live Jupiter quote.
+Wallet apps multiply each balance by the last price. That assumes you can sell the
+whole balance at that price, which is not true for a thin market. Sellable prices
+every token against the market that would absorb the sale, says how much of the
+gap is lost to thin markets and how much sits in tokens nobody will buy, and
+cross-checks the biggest rows against a live Jupiter quote.
 
-Measured on a real wallet with 118 holdings (`FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT`,
-2 Dec 2026):
+## The example wallet
+
+`FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT`, produced by `npm run snapshot`:
 
 | | |
 |---|---|
-| Marked value | **$20,278.89** |
-| Cashable now | **$19,390.85** |
-| Haircut | **4.38%** |
-| Holdings with no quote | **80** of 118 |
-| Rows where issuer control zeroes the balance | 3 |
+| Holdings | 118 = 25 priced one by one + 93 small or unpriced, of which 80 have no price at all |
+| What wallets show (the 25) | **$20,509.79** |
+| What you'd actually get | **$20,189.09** |
+| Lost when selling | **$320.70** (1.56%) |
+| of which lost to thin markets | $320.67 |
+| of which in tokens nobody will buy | $0.03 (1 token) |
+| Would sell, but drop the price 10% or more | 1 token, $1.01 shown |
+| Creator can still freeze or mint (a caution, not subtracted) | 5 tokens, $13,580.36 shown |
+| Jupiter check on the top 8 | 6 got a route, 2 had none; 4 compared (the other 2 were priced by Jupiter itself) |
 
-The headline gap on that wallet is modest because most of its value sits in deep
-pools. The long tail is in the tail: 80 holdings could not be marked at all, 93 more
-sit below the valued cut, and three holdings are marked but unsellable because the
-mint can be frozen. That mix is the point of the tool.
+Snapshot taken 2026-12-02 12:57 UTC; prices move.
+
+The headline gap is small because most of the value sits in deep markets. The tail
+is where it goes wrong: 80 of the 118 holdings have no price anywhere, and the
+largest position (Frank, $8,968.43 shown) has a $604,173 pool but no Jupiter route
+to USDC at the time of the snapshot. The row says so rather than hiding it.
+
+The example wallet is a public address chosen from GeckoTerminal trade and holder
+data for its mix of outcomes, with no personal link to this project. Its last
+completed report is committed in `server/sample-cache.json`, so the page opens on
+it at once with a "snapshot from ..., refreshing" note while a live check runs.
 
 ## What it does
 
 - **Reads both token programs.** SPL Token and Token-2022 balances, with frozen
-  accounts removed from the sellable side and kept in the total.
-- **Marks each holding** at the CoinGecko price for that mint, at the moment it was
-  fetched.
-- **Prices the exit** with constant-product maths on the deepest pool CoinGecko
-  knows for that mint: what a sell of this exact size would return, after the pool
-  fee, and the price impact that implies.
-- **Zeroes the unsellable.** A freeze authority that can freeze this account, or a
-  mint authority that can mint more at will, makes the cashable value $0. The row
-  stays visible with the reason attached.
-- **Cross-checks with Jupiter** on the top holdings only, side by side with the
-  CoinGecko estimate, flagging any row where the two disagree by more than 15%.
-- **Shows the arithmetic** as a printable, shareable cash-out receipt.
-- **Reclaims rent.** In wallet mode it can list empty token accounts, build one
-  `closeAccount` batch, simulate it, and hand it to the wallet to sign.
+  accounts removed from the part that can be sold and kept in the total.
+- **Prices each holding** at the CoinGecko price for that mint, at the moment it was
+  fetched. This is "what wallets show".
+- **Prices the sale** with constant-product maths on the deepest believable pool
+  CoinGecko lists for the mint: what selling this exact amount would return after
+  the pool fee, and the price drop that implies.
+- **Treats SOL as a major.** SOL sells on the SOL/USDC market, which is deep enough
+  that a wallet-sized sale barely moves it, so SOL is counted at its price with no
+  price drop modelled; the row says it is treated as a major, and the Jupiter
+  check shows the live quote. USDC and USDT count as cash, 1:1.
+- **Zeroes only what cannot be sold.** A balance is $0 when every account of that
+  mint in the wallet is frozen, when CoinGecko reports a honeypot, or when there is
+  no market and no swap route.
+- **Warns about creator control.** A live mint or freeze authority does not zero a
+  token (most stablecoins keep both). The row is flagged "creator can freeze it" or
+  "creator can mint more", the total is shown as a caution, and nothing is
+  subtracted.
+- **Cross-checks with Jupiter** on the top 8 rows, flagging any row where the two
+  disagree by more than 15%.
+- **Prints a receipt**: shown, lost, you'd get, row by row.
+- **Gets back SOL from empty token accounts.** With a connected wallet it builds one
+  `closeAccount` batch, simulates it, and hands it to the wallet to sign.
 
-## How it works
+## How the numbers are worked out
 
-```
-address ──► Solana RPC ──► holdings (SPL + Token-2022, frozen state, rent)
-                │
-                ├──► CoinGecko / GeckoTerminal  ──► price, metadata, pools, reserves
-                │                                   │
-                │                                   ▼
-                │                          constant-product exit model
-                │                                   │
-                └──► Jupiter quote (top 8 only) ──► check column
-                                                    │
-                                              totals + receipt
-```
-
-1. **Balances.** `getTokenAccountsByOwner` against the SPL Token program and the
-   Token-2022 program, then `getTokenAccountsByOwner` again for the second program
-   id. Accounts are merged per mint; frozen accounts are subtracted from the
-   sellable amount.
-2. **Marks.** One batched GeckoTerminal `tokens/multi` call per 30 mints returns
-   price, name, symbol and image for every mint with a pool. Mints the index does
-   not know are reported as unquoted rather than guessed at.
-3. **Depth.** One batched `pools/multi` call per 25 pools returns each pool's
-   reserve, fee, dex and 24h volume. The deepest pool with real reserves is the one
-   used for the exit.
-4. **Exit model.** For a sale of `x` dollars against a token side of `s` dollars:
+1. **Balances.** `getTokenAccountsByOwner` against the SPL Token program and again
+   against Token-2022. Accounts are merged per mint; frozen accounts are subtracted
+   from the amount that can be sold.
+2. **Prices.** One batched GeckoTerminal `tokens/multi` call per 30 mints returns
+   price, market cap, FDV, name and image. Mints the index does not know are
+   reported as "no price found" rather than guessed at.
+3. **Where it sells.** One batched `pools/multi` call returns each of the token's top
+   three pools with `reserve_in_usd`, fee, dex and `volume_usd.h24`. A pool is
+   ignored when its reserve is more than 50 times the token's market cap (the larger
+   of market cap and FDV), or more than 1,000 times its own 24h volume; that catches
+   index values no real pool could hold. A volume of zero counts as unknown. The
+   deepest remaining pool is used.
+4. **The sale.** For a 50/50 constant-product pool the token side holds half of
+   `reserve_in_usd`. Selling `x` dollars into a token side of `s` dollars, with the
+   pool's fee taken on the way in, as AMMs do:
 
    ```
-   impact = x / (x + s)
-   out    = (1 - fee) · s·x / (x + s)
-   haircut = 1 - out / x
+   s    = reserve_in_usd / 2
+   a    = (1 - fee) · x
+   out  = s · a / (s + a)
+   drop = a / (s + a)            so out = x · (1 - fee) · (1 - drop)
+   lost = x - out
    ```
 
-   A row is "locked" when that impact is 10% or more. A row with no pool, no price,
-   or a live freeze/mint authority gets `out = 0` and a reason.
-5. **The share that cannot exit.** The headline counts the marked value of every
-   row whose impact is 10% or more, plus every row priced at zero by a pool or
-   security verdict. Unquoted holdings are counted separately, never folded into
-   the total.
-6. **Scope.** The top 25 holdings by marked value are weighed; everything else is
-   listed as dust and excluded from both sides of the headline. On the demo wallet
-   that is 25 rows valued and 93 rows named.
-7. **Checks.** The top 8 holdings by marked value get one Jupiter `quote` each,
-   queued at one request per 1.15s and cached. The quote is displayed next to the
-   CoinGecko estimate with the gap between them; above 15% the gap is flagged in
-   red rather than hidden.
+   Worked example: $9,000 into a pool with `reserve_in_usd` of $600,000 and a 0.3%
+   fee. s = $300,000, a = $8,973, out = 300,000 × 8,973 / 308,973 = **$8,712.41**
+   (that is what `cpOutUsd(9000, 300000, 0.3)` returns, and a test pins it). The
+   price drops 2.90% and $287.59 (3.20%) is lost.
+5. **The totals add up.** What you'd get is the sum of the rows. The gap,
+   `lost = shown - you'd get`, splits exactly into *lost to thin markets* (price
+   drop and fee on rows that sell) and *in tokens nobody will buy* (the shown value
+   of rows that get nothing, plus frozen parts of rows that do sell). "Hard to sell"
+   (a price drop of 10% or more) is a label with a count and the shown value, not a
+   third pile of money.
+6. **Scope.** The 25 biggest holdings by shown value are priced; the rest are listed
+   as small or unpriced and left out of both numbers.
+7. **Checks.** The top 8 rows get one Jupiter `quote` each. A row CoinGecko had no
+   usable pool for is priced by that quote instead, and is then left out of the
+   comparison, since it would agree with itself by construction.
 
 Request discipline is deliberate: GeckoTerminal calls are serialised at one per
 6.5s with retries, Jupiter at one per 1.15s, and every response is cached. A
-118-holding wallet weighs in 30–60 seconds cold and under 10 seconds warm.
+118-holding wallet takes 30 to 60 seconds cold and under 10 seconds warm.
 
 ## Data sources
 
 | What | Source | Endpoint | Auth |
 |---|---|---|---|
 | Balances, frozen state, rent | Solana JSON-RPC | `getTokenAccountsByOwner` (Token + Token-2022), `getMultipleAccounts` | none |
-| Price, symbol, name, image, market cap | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/tokens/multi/{addresses}` | none (public tier) |
-| Deepest pool, reserves, fee, dex | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/pools/multi/{addresses}` | none (public tier) |
-| SOL mark | CoinGecko | `GET /api/v3/simple/price?ids=solana&vs_currencies=usd` | none |
-| SOL mark fallback, token price fallback | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/tokens/multi/So11111111111111111111111111111111111111112` | none |
+| Price, market cap, FDV, symbol, name, image | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/tokens/multi/{addresses}` | none (public tier) |
+| Pools: reserves, fee, dex, 24h volume | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/pools/multi/{addresses}` | none (public tier) |
+| SOL price | CoinGecko | `GET /api/v3/simple/price?ids=solana&vs_currencies=usd` | none |
+| SOL price fallback | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/tokens/multi/So11111111111111111111111111111111111111112` | none |
 | Mint and freeze authority | Solana JSON-RPC mint account | `getMultipleAccounts` (parsed mint) | none |
-| Holders, issuer flags, honeypot | CoinGecko onchain | `GET /api/v3/onchain/networks/solana/tokens/{mint}/info` | key |
-| Exit cross-check | Jupiter | `GET https://lite-api.jup.ag/swap/v1/quote` (USDC out) | none |
+| Holders, honeypot | CoinGecko onchain | `GET /api/v3/onchain/networks/solana/tokens/{mint}/info` | key |
+| Cross-check | Jupiter | `GET https://lite-api.jup.ag/swap/v1/quote` (USDC out) | none |
 | Rent per token account | Solana JSON-RPC | `getMinimumBalanceForRentExemption(165)` | none |
 
-Every number on the page carries the endpoint that produced it and the time it
-answered, in a popover on the number itself. The page also lists every call it made.
+Every number on the page opens the endpoint that produced it and the time it
+answered. The page also lists every call it made.
 
 ## How the CoinGecko API is used
 
-CoinGecko does the pricing work, not just the display:
-
-- **Marks** come from GeckoTerminal's batched token endpoint, which returns price,
-  name, symbol, image and market cap for up to 30 mints per call. That keeps a
-  118-holding wallet inside the public rate limit.
-- **Pool depth** comes from the batched pool endpoint. Each pool's
-  `reserve_in_usd`, `pool_fee_percentage` and dex id feed the constant-product
-  model that produces every haircut and impact figure on the page. This is the
-  primary number; Jupiter is only the check.
+- **Prices** come from GeckoTerminal's batched token endpoint, up to 30 mints per
+  call, which keeps a 118-holding wallet inside the public rate limit. The same
+  payload's market cap and FDV feed the pool sanity check.
+- **Market depth** comes from the batched pool endpoint. Each pool's
+  `reserve_in_usd`, `pool_fee_percentage`, dex id and `volume_usd.h24` feed the
+  model above. This is the primary number; Jupiter is only the check.
 - **SOL** is priced through `simple/price`, with the GeckoTerminal SOL token as a
   fallback so one failing call cannot blank the rail.
-- **Security** uses CoinGecko's onchain token info when a key is configured. Without
-  a key that endpoint answers 401, so the keyless build falls back to reading the
-  mint authority and freeze authority straight from the mint account and combines
-  that with the frozen state of the wallet's own accounts. The row says which source
-  it used.
+- **Security** uses CoinGecko's onchain token info when a key is configured (it adds
+  the honeypot flag and holder count). Without a key the mint and freeze authority
+  are read from the mint account, and the wallet's own frozen accounts are checked.
 - **Plan switching.** `COINGECKO_PLAN=demo` sends `x-cg-demo-api-key` to
   `api.coingecko.com`; `COINGECKO_PLAN=pro` sends `x-cg-pro-api-key` to
-  `pro-api.coingecko.com`. With no key at all the public GeckoTerminal endpoints are
-  used, rate-limited and cached, and everything still works.
-- **Attribution** is visible in the rail, in the footer, in every source popover and
-  on the shareable receipt, linked to `coingecko.com`.
+  `pro-api.coingecko.com`. With no key the public GeckoTerminal endpoints are used,
+  rate-limited and cached, and everything still works.
+- **Attribution** is visible in the rail, the footer, every source popover and the
+  receipt, linked to `coingecko.com`.
 
 ## How Solana is used
 
-- **Wallet input.** A pasted address is weighed read-only, no wallet needed. A
-  connected wallet goes through the Wallet Standard (`@wallet-standard/app`), so
-  Phantom, Solflare, Backpack or anything else that registers is discovered the same
-  way, with no provider-specific code.
-- **Both token programs.** `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` and
+- **Wallet input.** A pasted address is checked read-only. A connected wallet goes
+  through the Wallet Standard (`@wallet-standard/app`), so any wallet that registers
+  is found the same way.
+- **Both token programs**, `TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA` and
   `TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`, queried separately and merged per
-  mint. Token-2022 accounts are labelled as such.
-- **Frozen accounts** are read from the account state and subtracted from the
-  sellable amount; the total still shows them so the row is honest about what is
-  stuck.
-- **Mint accounts** are fetched in batches of 100 with `getMultipleAccounts` to read
-  the mint and freeze authorities.
-- **Rent reclaim.** Empty accounts are listed with their lamport balance. The server
-  builds one transaction of up to 16 `closeAccount` instructions, simulates it
-  against mainnet, and returns the exact SOL that would come back after the fee. The
-  page shows that figure before the wallet is asked to sign, and the signed
-  transaction is submitted through the server so the RPC URL stays off the client.
-- **Rate limits.** The public RPC answers 429 under load; every RPC call is retried
-  with backoff, and the app degrades to partial rows rather than failing.
+  mint.
+- **Frozen accounts** are read from the account state and left out of the sale; the
+  shown value still includes them, so the gap is honest about what is stuck.
+- **Mint accounts** are fetched in batches of 100 to read the mint and freeze
+  authorities.
+- **Empty accounts.** The server builds one transaction of up to 16 `closeAccount`
+  instructions, simulates it against mainnet, and returns the SOL that would come
+  back after the fee. The page shows that figure before the wallet is asked to sign.
 
 ## Run it
 
 ```bash
 npm install
-cp .env.example .env      # optional: add a CoinGecko key to unlock onchain security
+cp .env.example .env      # optional: add a CoinGecko key for the onchain security endpoint
 npm run dev               # API on :8899, web on :5173
 ```
 
-Open `http://localhost:5173`, paste a wallet, or use the sample. A cold weigh of a
-118-holding wallet takes 30–60 seconds; the page fills in as rows are priced.
+Open `http://localhost:5173`. The example wallet opens first; paste your own with
+"Try your own".
 
 For a single-port build:
 
@@ -185,50 +186,34 @@ npm run build && npm start   # serves dist/ and the API on :8899
 Other scripts:
 
 ```bash
-npm test          # unit tests: exit maths, merging, totals
-npm run build     # typecheck + production build
-npm run smoke     # end-to-end on a real wallet (API if running, else direct)
+npm test           # unit tests: sale maths, totals, pool filter, security policy, copy
+npm run typecheck  # tsc --noEmit
+npm run smoke      # end-to-end on the example wallet (API if running, else direct)
+npm run snapshot   # rerun the real report for the example wallets into server/sample-cache.json
 ```
 
-`.env.example` defaults to the keyless public tier. A demo or Analyst key in
-`COINGECKO_API_KEY` is picked up automatically and unlocks the onchain security
-endpoint; nothing else changes.
-
-## The demo wallet
-
-`FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLYrH92ng7wCT` was chosen from GeckoTerminal trade
-and holder data on new Solana pools, then checked for a mix of outcomes rather than
-for a headline: 118 holdings, four liquid positions that carry 97% of the value, a
-long tail of thin memecoins, three rows where issuer control zeroes the balance
-including a $558 position, and 80 holdings with no quote at all. It is a public
-address with no personal link to this project, and it is reproducible: paste it and
-you should see the same shape, with prices a little different.
+`npm run snapshot` never invents a number: a wallet whose report fails keeps its
+previous entry, and if every wallet fails the file is left untouched.
 
 ## What this does not know
 
 - Pool reserves come from CoinGecko's index, not from the pool account at this
-  second. A pool that moved after the index was written is stale, and the popover
-  says when.
-- Concentrated pools (CLMM, DLMM) are modelled with a constant-product curve. That
-  overstates impact on the way in and understates the depth available at range. Rows
-  whose deepest pool is concentrated say so.
-- Each row is priced independently. Selling everything at once shares liquidity
-  between pairs and would return less than the sum of the rows.
-- The 10% impact line is a convention, not a promise that a 9% exit fills.
-- CoinGecko's multi-token endpoint only knows mints with an indexed pool. A token
-  held privately, or on a dex the index missed, is unquoted here even if a buyer
-  exists.
-- Security without a key covers mint and freeze authority plus frozen accounts. It
-  does not detect honeypots, transfer taxes or blacklists; those need the onchain
-  endpoint, which needs a key.
-- Token-2022 transfer fees and transfer hooks are not modelled: the estimate ignores
-  a cut taken during the transfer itself.
-- The Jupiter column is capped at the top 8 rows to stay inside the public rate
-  limit, and "no route" is reported as no route rather than as zero.
-- Bitcoin, staked SOL and LP tokens are not special-cased; they are weighed like any
-  other token, which can understate or overstate them.
-
-Prices move. Everything on the page is timestamped for that reason.
+  second. The popover says when the index answered.
+- Concentrated pools (CLMM, DLMM) are modelled with a constant-product curve, which
+  overstates the price drop. Rows whose pool is concentrated say so.
+- SOL's price drop is taken as zero. For a wallet-sized sale on SOL/USDC that is
+  close; for a whale it is not.
+- Each row is priced on its own. Selling everything at once into shared markets
+  would return a little less than the sum.
+- A creator who can freeze or mint could make a token unsellable later. That risk is
+  shown, not priced.
+- The 10% line is a convention, not a promise that a 9% drop fills.
+- A token held privately, or on a dex the index missed, shows "no price found" here
+  even if a buyer exists.
+- Without a key, honeypots, transfer taxes and blacklists are not detected.
+- Token-2022 transfer fees and hooks are not modelled.
+- The Jupiter column covers the top 8 rows only, and "no swap route" is reported as
+  such rather than as zero.
 
 ## License and credits
 
@@ -241,12 +226,12 @@ MIT, see [LICENSE](LICENSE).
 - Typefaces: Barlow, Barlow Condensed and IBM Plex Mono, all SIL Open Font License,
   via Fontsource.
 
-Not financial advice. It is a scale, and scales can be wrong.
+Not financial advice.
 
-![The manifest: one row per holding, with the pool that would absorb the sale](docs/manifest.png)
+![Token by token: one row per holding, with an expandable detail for where it sells](docs/manifest.png)
 
-![The cash-out receipt: screenshot-sized, every line linked to its data source](docs/receipt.png)
+![The cash-out receipt: shown, lost, you'd get](docs/receipt.png)
 
-![On a phone: each holding becomes a data card, still with its pool and check](docs/mobile.png)
+![On a phone: the address box first, then the numbers, then a four-column table](docs/mobile.png)
 
 Built for the Long Tail hackathon, Consumer track.

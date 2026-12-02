@@ -21,6 +21,8 @@ interface GtTokenAttributes {
   image_url?: string | null;
   price_usd?: string | null;
   total_reserve_in_usd?: string | null;
+  fdv_usd?: string | null;
+  market_cap_usd?: string | null;
   coingecko_coin_id?: string | null;
 }
 
@@ -41,6 +43,7 @@ interface GtPoolAttributes {
   base_token_price_usd?: string | null;
   quote_token_price_usd?: string | null;
   pool_fee_percentage?: string | number | null;
+  volume_usd?: { h24?: string | null } | null;
 }
 
 interface GtPool {
@@ -56,6 +59,9 @@ export interface TokenMeta {
   image: string | null;
   priceUsd: number;
   liquidityUsd: number | null;
+  /** Market cap and FDV from the same tokens/multi payload. Null when absent. */
+  marketCapUsd: number | null;
+  fdvUsd: number | null;
   topPoolIds: string[];
   at: string;
   source: SourceRef;
@@ -64,6 +70,13 @@ export interface TokenMeta {
 function num(value: string | number | null | undefined): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** A positive number, or null when the field is absent, empty or zero. */
+function optionalNum(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** GeckoTerminal uses these dex ids for concentrated or dynamic liquidity. */
@@ -147,6 +160,8 @@ export async function getTokenInfo(mints: string[]): Promise<Map<string, TokenMe
         image: a.image_url || null,
         priceUsd: num(a.price_usd),
         liquidityUsd: a.total_reserve_in_usd ? num(a.total_reserve_in_usd) : null,
+        marketCapUsd: optionalNum(a.market_cap_usd),
+        fdvUsd: optionalNum(a.fdv_usd),
         topPoolIds: (token.relationships?.top_pools?.data ?? [])
           .map((p) => p.id.replace(/^solana_/, ''))
           .filter(Boolean),
@@ -204,6 +219,7 @@ export async function getPoolsByIds(ids: string[]): Promise<Map<string, PoolInfo
         priceUsd: price || null,
         feePct: feeRaw === null || feeRaw === undefined ? null : num(feeRaw),
         model: poolModel(dex),
+        volume24hUsd: a.volume_usd ? optionalNum(a.volume_usd.h24) : null,
         deepest: false,
         source: {
           label: 'CoinGecko: GeckoTerminal pool info',

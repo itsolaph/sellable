@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sellable: what a Solana wallet actually cashes out</title>
-    <meta name="description" content="Paste a Solana address and see what the wallet would actually pay out today, not price times balance. Pool depth, issuer control and a Jupiter cross-check on every row." />
+    <meta name="description" content="Paste a Solana wallet address and see what it would actually pay out if sold now, next to the value wallets show. Market depth, creator control and a Jupiter check on the biggest rows." />
     <meta name="theme-color" content="#D9DED7" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317201B'/%3E%3Cpath d='M6 22h20M16 22V9M9 9h14' stroke='%23D9DED7' stroke-width='2'/%3E%3Ccircle cx='16' cy='9' r='2.4' fill='%23C8401F'/%3E%3C/svg%3E" />
   </head>
@@ -14,7 +14,7 @@
     <header class="rail">
       <div class="rail-inner">
         <a class="mark" href="/">Sellable</a>
-        <span class="rail-note">a solana exit scale</span>
+        <span class="rail-note">what a Solana wallet would sell for</span>
         <span class="rail-spacer"></span>
         <span class="rail-sol" id="rail-sol" title="CoinGecko SOL mark">SOL</span>
         <a
@@ -30,54 +30,62 @@
     <main>
       <section class="weigh" aria-labelledby="weigh-title">
         <div class="weigh-copy">
-          <h1 class="visually-hidden" id="weigh-title">Sellable: weigh a Solana wallet</h1>
+          <h1 class="visually-hidden" id="weigh-title">Sellable: what a Solana wallet would sell for</h1>
 
           <div class="figures" id="figures" aria-live="polite">
-            <p class="fig-label">Marked value</p>
+            <p class="fig-label">What wallets show</p>
             <p class="fig-mark" id="fig-mark">$—</p>
-            <p class="fig-label">Cashable now</p>
+            <p class="fig-label">What you'd actually get</p>
             <p class="fig-net" id="fig-net">$—</p>
             <p class="fig-sub" id="fig-sub">
-              Paste a Solana address or connect a wallet.
+              Paste a Solana wallet address to see what it would sell for right now.
             </p>
+            <p class="fig-snapshot" id="fig-snapshot" hidden></p>
             <div class="fig-strip" id="fig-strip" hidden>
               <div>
-                <span class="strip-label">haircut</span>
-                <span class="strip-value" id="strip-haircut">—</span>
+                <span class="strip-label">lost when selling</span>
+                <span class="strip-value strip-loss" id="strip-lost">—</span>
               </div>
               <div>
-                <span class="strip-label">unquoted</span>
-                <span class="strip-value" id="strip-unquoted">—</span>
+                <span class="strip-label">can't be sold</span>
+                <span class="strip-value" id="strip-unsellable">—</span>
               </div>
               <div>
-                <span class="strip-label">over 10% impact</span>
-                <span class="strip-value" id="strip-locked">—</span>
+                <span class="strip-label">no price found</span>
+                <span class="strip-value" id="strip-unpriced">—</span>
+              </div>
+              <div>
+                <span class="strip-label">price drops 10%+ if sold</span>
+                <span class="strip-value" id="strip-hard">—</span>
               </div>
             </div>
+            <p class="fig-caution" id="fig-caution" hidden></p>
           </div>
 
-          <form class="weigh-form" id="weigh-form" novalidate>
-            <label class="visually-hidden" for="address">Wallet address</label>
-            <input
-              id="address"
-              name="address"
-              type="text"
-              inputmode="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="paste a wallet address"
-              aria-describedby="form-note"
-            />
-            <button class="weigh-button" type="submit">Weigh it</button>
-          </form>
-          <p class="form-note" id="form-note">
-            Read-only. Nothing is signed to weigh a wallet.
-            <span class="samples" id="samples"></span>
-          </p>
-          <p class="walletline">
-            <button class="link-button" id="connect" type="button">Connect a wallet</button>
-            <span id="wallet-state">to reclaim rent, or paste an address above.</span>
-          </p>
+          <div class="entry" id="entry">
+            <p class="example-tag" id="example-tag" hidden>
+              <span id="example-label">Example wallet</span>
+              <button class="link-button" id="try-own" type="button">Try your own</button>
+            </p>
+            <form class="weigh-form" id="weigh-form" novalidate>
+              <label class="visually-hidden" for="address">Wallet address</label>
+              <input
+                id="address"
+                name="address"
+                type="text"
+                inputmode="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="paste a wallet address"
+                aria-describedby="form-note"
+              />
+              <button class="weigh-button" type="submit">Check wallet</button>
+            </form>
+            <p class="form-note" id="form-note">
+              Read-only. Nothing is signed to check a wallet.
+              <span class="samples" id="samples"></span>
+            </p>
+          </div>
         </div>
 
         <div class="instrument" id="instrument">
@@ -91,14 +99,14 @@
             >
               <title id="scale-title">Balance scale</title>
               <desc id="scale-desc">
-                A beam scale with the marked bag on the left pan and the cashable
-                amount on the right. The beam tilts with the haircut, and a red
-                needle sweeps the dial.
+                A balance scale with what wallets show on the left pan and what you
+                would get on the right. The beam tilts with the share lost when
+                selling, and a red needle points to it on the dial.
               </desc>
               <g class="scale-dial">
                 <path d="M148 158 A62 62 0 0 1 272 158" class="dial-arc" />
                 <g id="dial-ticks"></g>
-                <text x="210" y="50" class="dial-head">% of the bag that will not pay</text>
+                <text x="210" y="50" class="dial-head">% lost when selling</text>
                 <text x="210" y="82" class="dial-value" id="dial-value">—</text>
                 <line id="needle" x1="210" y1="158" x2="210" y2="102" class="needle" />
                 <circle cx="210" cy="158" r="4.5" class="needle-hub" />
@@ -109,13 +117,13 @@
                   <line x1="0" y1="0" x2="0" y2="24" class="pan-cord" />
                   <path d="M-44 24 L44 24 L33 40 L-33 40 Z" class="pan-tray" />
                   <text x="0" y="58" class="pan-value" id="pan-claim">—</text>
-                  <text x="0" y="72" class="pan-label">claimed</text>
+                  <text x="0" y="72" class="pan-label">shown</text>
                 </g>
                 <g class="pan" id="pan-right">
                   <line x1="0" y1="0" x2="0" y2="24" class="pan-cord" />
                   <path d="M-44 24 L44 24 L33 40 L-33 40 Z" class="pan-tray" />
                   <text x="0" y="58" class="pan-value" id="pan-cash">—</text>
-                  <text x="0" y="72" class="pan-label">cash</text>
+                  <text x="0" y="72" class="pan-label">you'd get</text>
                 </g>
               </g>
               <g class="scale-base">
@@ -126,8 +134,8 @@
               <circle cx="210" cy="158" r="6" class="pivot" />
             </svg>
             <p class="plate-note" id="plate-note">
-              The beam settles with the real haircut. Pool reserves, not last-trade
-              prices.
+              Left: what wallets show. Right: what selling everything now would
+              pay, from market depth, not the last trade price.
             </p>
           </div>
         </div>
@@ -154,20 +162,20 @@
           </div>
           <dl class="ticket-lines">
             <div class="ticket-line">
-              <dt>gross</dt>
+              <dt>shown</dt>
               <dd id="ticket-gross">—</dd>
             </div>
             <div class="ticket-line">
-              <dt>tare</dt>
+              <dt>lost</dt>
               <dd class="neg" id="ticket-tare">—</dd>
             </div>
             <div class="ticket-line total">
-              <dt>net, usd</dt>
+              <dt>you'd get</dt>
               <dd id="ticket-net">—</dd>
             </div>
           </dl>
           <p class="ticket-plain" id="ticket-plain">
-            What the pools would pay, before the wallet signs anything.
+            What selling everything now would pay, before the wallet signs anything.
           </p>
           <div class="ticket-foot">
             <svg class="barcode" id="barcode" viewBox="0 0 220 40" aria-hidden="true"></svg>
@@ -181,10 +189,10 @@
 
       <section class="manifest" id="manifest" aria-labelledby="manifest-title">
         <div class="section-head">
-          <h2 id="manifest-title">The manifest</h2>
+          <h2 id="manifest-title">Token by token</h2>
           <p class="section-note" id="manifest-note">
-            Top holdings by marked value. Every price, pool and quote carries its
-            source.
+            The biggest holdings by what wallets show. Open a row to see where it
+            sells and how the number was worked out.
           </p>
         </div>
 
@@ -192,14 +200,10 @@
           <table class="manifest-table" id="manifest-table" hidden>
             <thead>
               <tr>
-                <th scope="col" class="col-token">token</th>
-                <th scope="col" class="num">quantity</th>
-                <th scope="col" class="num">marked</th>
-                <th scope="col" class="num">cash out</th>
-                <th scope="col" class="num">haircut</th>
-                <th scope="col" class="num">impact</th>
-                <th scope="col">deepest pool</th>
-                <th scope="col" class="num">jupiter check</th>
+                <th scope="col" class="col-token">Token</th>
+                <th scope="col" class="num">What wallets show</th>
+                <th scope="col" class="num">You'd get</th>
+                <th scope="col" class="num">Lost</th>
               </tr>
             </thead>
             <tbody id="manifest-body"></tbody>
@@ -207,37 +211,42 @@
         </div>
 
         <p class="empty-state" id="empty-state">
-          Nothing weighed yet. A long-tail wallet usually holds a hundred tokens that
-          no one will quote; they are the point.
+          Nothing checked yet. Paste a wallet address above, or open the example
+          wallet.
         </p>
 
         <div class="dust" id="dust" hidden>
           <p class="dust-line" id="dust-line"></p>
           <details class="dust-details" id="dust-details">
-            <summary>Show the unvalued tail</summary>
+            <summary>Show the small and unpriced tokens</summary>
             <ul class="dust-list" id="dust-list"></ul>
           </details>
         </div>
 
         <p class="footnote" id="footnote" hidden>
-          Each row is valued on its own, against the token’s deepest indexed pool. Two
-          positions in the same pair share that liquidity in reality, so the sum is
-          optimistic. Security verdicts come from mint and freeze authority on the
-          mint account; frozen balances are excluded from the exit.
+          Each row is priced on its own, against the deepest market CoinGecko lists
+          for it. Selling several tokens into the same market at once would pay a
+          little less than the sum. A creator who can freeze or mint is shown as a
+          caution and not subtracted; only fully frozen balances and reported
+          honeypots count as $0.
         </p>
       </section>
 
-      <section class="rent" id="rent" hidden aria-labelledby="rent-title">
+      <section class="rent" id="rent" aria-labelledby="rent-title">
         <div class="section-head">
-          <h2 id="rent-title">Reclaim rent</h2>
-          <p class="section-note">
-            Empty token accounts hold about 0.00204 SOL each. One transaction closes
-            them and returns the rent.
-          </p>
+          <h2 id="rent-title">Get back SOL from empty token accounts</h2>
         </div>
         <div class="rent-panel">
-          <p class="rent-summary" id="rent-summary">
-            <span id="rent-empty">—</span> empty accounts sit in this wallet.
+          <p class="rent-summary">
+            Every empty token account holds about 0.002 SOL of rent, and closing
+            them in one transaction sends it back to you.
+          </p>
+          <p class="walletline">
+            <button class="link-button" id="connect" type="button">Connect a wallet</button>
+            <span id="wallet-state">to close them. Checking a wallet never needs this.</span>
+          </p>
+          <p class="rent-summary rent-count-line" id="rent-summary" hidden>
+            <span id="rent-empty">—</span> empty accounts in the wallet you checked.
           </p>
           <div class="rent-actions">
             <button class="rent-button" id="rent-build" type="button" disabled>
@@ -267,7 +276,7 @@
         </div>
         <ul class="source-list" id="source-list">
           <li class="source-placeholder">
-            Sources appear here after a weigh. Prices and pools: CoinGecko
+            Sources appear here after a check. Prices and pools: CoinGecko
             GeckoTerminal. Quotes: Jupiter. Balances: Solana RPC.
           </li>
         </ul>
@@ -280,15 +289,23 @@
             </li>
             <li>
               Concentrated pools (CLMM, DLMM) are estimated with a constant-product
-              curve, which overstates impact. The row says so.
+              curve, which overstates the price drop. The row says so.
             </li>
             <li>
-              A token with no pool and no Jupiter route is worth $0 here, even if a
+              SOL is treated as a major: it sells on the deep SOL/USDC market, so no
+              price drop is modelled for it. USDC and USDT count as cash.
+            </li>
+            <li>
+              A token with no market and no swap route is worth $0 here, even if a
               private buyer exists.
             </li>
             <li>
-              Independent quotes ignore shared liquidity, and the 10% line is a
-              convention, not a promise that a 9% exit fills.
+              A creator who can freeze or mint more could make a token unsellable
+              later. That risk is shown, not priced.
+            </li>
+            <li>
+              Rows are priced one at a time, so shared markets are ignored, and the
+              10% line is a convention, not a promise that a 9% drop fills.
             </li>
             <li>
               Token-2022 transfer fees and hooks can take a cut after the quote; the
@@ -316,21 +333,25 @@
 
     <dialog class="receipt-dialog" id="receipt-dialog" aria-labelledby="receipt-title">
       <div class="receipt" id="receipt">
-        <p class="receipt-shop">Sellable / solana exit scale</p>
+        <p class="receipt-shop">Sellable / what this wallet would sell for</p>
         <h2 class="receipt-title" id="receipt-title">Cash-out receipt</h2>
         <p class="receipt-meta" id="receipt-meta">—</p>
         <table class="receipt-table">
           <thead>
             <tr>
-              <th scope="col">held</th>
-              <th scope="col" class="num">marked</th>
-              <th scope="col" class="num">cash</th>
+              <th scope="col">token</th>
+              <th scope="col" class="num">shown</th>
+              <th scope="col" class="num">you'd get</th>
             </tr>
           </thead>
           <tbody id="receipt-rows"></tbody>
         </table>
+        <dl class="receipt-sums">
+          <div><dt>shown</dt><dd id="receipt-shown">—</dd></div>
+          <div><dt>lost</dt><dd class="neg" id="receipt-lost">—</dd></div>
+        </dl>
         <p class="receipt-total">
-          <span>net, usd</span><strong id="receipt-total">—</strong>
+          <span>you'd get, usd</span><strong id="receipt-total">—</strong>
         </p>
         <p class="receipt-line" id="receipt-gap">—</p>
         <p class="receipt-foot">
@@ -339,7 +360,7 @@
           quoted by
           <a href="https://station.jup.ag/docs/apis/swap-api" target="_blank" rel="noreferrer"
             >Jupiter</a
-          >. Prices move, so this receipt is a snapshot of the moment it was weighed.
+          >. Prices move, so this receipt is a snapshot of the moment it was checked.
         </p>
       </div>
       <div class="receipt-actions">

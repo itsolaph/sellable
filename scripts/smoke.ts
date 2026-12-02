@@ -59,10 +59,10 @@ async function main(): Promise<void> {
 
   console.log(`\n  source ${via} in ${seconds}s`);
   console.log(
-    `  marked $${totals.markedUsd.toFixed(2)}  cashable $${totals.cashableUsd.toFixed(2)}  haircut ${totals.haircutPct.toFixed(2)}%`,
+    `  shown $${totals.markedUsd.toFixed(2)}  you'd get $${totals.cashableUsd.toFixed(2)}  lost ${totals.haircutPct.toFixed(2)}%`,
   );
   console.log(
-    `  ${scoped.length} weighed, ${dead.length} dead, ${totals.unquotedCount} unquoted, ${totals.blockedCount} blocked\n`,
+    `  ${scoped.length} weighed, ${dead.length} can't be sold, ${totals.unpricedCount} with no price, ${totals.blockedCount} blocked\n`,
   );
 
   check('wallet has a long tail', report.holdings.length >= 40, `${report.holdings.length} holdings`);
@@ -71,7 +71,11 @@ async function main(): Promise<void> {
   check('cashable is positive', totals.cashableUsd > 0, `$${totals.cashableUsd.toFixed(2)}`);
   check('scope is capped at 25', scoped.length <= 25, `${scoped.length} rows`);
   check('at least one pool was modelled', priced.length >= 3, `${priced.length} rows`);
-  check('dead holdings are present', dead.length >= 1, `${dead.length} rows`);
+  check(
+    'some holdings cannot be priced',
+    dead.length + totals.unpricedCount >= 1,
+    `${dead.length} rows can't be sold, ${totals.unpricedCount} with no price`,
+  );
 
   const noPool = priced.find((holding) => holding.cg.status === 'pool' && !holding.pool);
   check('every modelled row names a pool', !noPool, noPool ? `${noPool.symbol} has none` : 'all named');
@@ -101,10 +105,21 @@ async function main(): Promise<void> {
   check('jupiter checked the top rows', compared.length >= 1, `${compared.length} compared`);
 
   const cgSide = scoped
-    .filter((holding) => holding.check?.status === 'ok' && holding.cg.status === 'pool')
+    .filter(
+      (holding) =>
+        holding.check?.status === 'ok' &&
+        (holding.cg.status === 'pool' || holding.cg.status === 'major'),
+    )
     .reduce((sum, holding) => sum + holding.cg.outUsd, 0);
   const sumOk = Math.abs(cgSide - totals.cgComparedUsd) < 0.01;
   check('compared sums match the rows', sumOk, `$${cgSide.toFixed(2)} vs $${totals.cgComparedUsd.toFixed(2)}`);
+
+  const gapOk = Math.abs(totals.lostToThinPoolsUsd + totals.unsellableUsd - totals.lostUsd) < 0.01;
+  check(
+    'thin + unsellable add up to lost',
+    gapOk,
+    `$${totals.lostToThinPoolsUsd.toFixed(2)} + $${totals.unsellableUsd.toFixed(2)} vs $${totals.lostUsd.toFixed(2)}`,
+  );
 
   console.log('\n  top rows');
   console.log(
@@ -112,7 +127,7 @@ async function main(): Promise<void> {
   );
   for (const holding of scoped.slice(0, 8)) {
     const cash =
-      holding.cg.status === 'pool' || holding.cg.status === 'cash'
+      holding.cg.status === 'pool' || holding.cg.status === 'cash' || holding.cg.status === 'major'
         ? `$${holding.cg.outUsd.toFixed(2)}`
         : holding.cg.status;
     const pool = holding.pool ? holding.pool.name : '-';
