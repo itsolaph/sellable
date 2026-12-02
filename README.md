@@ -4,6 +4,8 @@ A Solana wallet, weighed. Paste an address (or connect a wallet) and see what th
 wallet would actually pay out if everything were sold now, which is not the same
 number as price times balance.
 
+**Live:** [sellable.onrender.com](https://sellable.onrender.com) (free tier: the first load after a quiet spell takes about a minute to wake).
+
 ![The weighbridge: marked value struck through, cashable value below it, and the beam scale tilted by the real haircut](docs/hero.png)
 
 Most wallets show a portfolio value that assumes you can sell the whole balance at
