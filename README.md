@@ -20,21 +20,24 @@ cross-checks the biggest rows against a live Jupiter quote.
 | | |
 |---|---|
 | Holdings | 118 = 25 priced one by one + 93 small or unpriced, of which 80 have no price at all |
-| What wallets show (the 25) | **$20,509.79** |
-| What you'd actually get | **$20,189.09** |
-| Lost when selling | **$320.70** (1.56%) |
-| of which lost to thin markets | $320.67 |
-| of which in tokens nobody will buy | $0.03 (1 token) |
+| What wallets show (the 25) | **$20,458.35** |
+| What you'd actually get | **$8,136.69** |
+| Lost when selling | **$12,321.66** (60.2%) |
+| of which lost to thin markets | $21.99 |
+| of which in tokens nobody will buy | $12,299.67 (3 tokens) |
 | Would sell, but drop the price 10% or more | 1 token, $1.01 shown |
-| Creator can still freeze or mint (a caution, not subtracted) | 5 tokens, $13,580.36 shown |
-| Jupiter check on the top 8 | 6 got a route, 2 had none; 4 compared (the other 2 were priced by Jupiter itself) |
+| Creator can still freeze or mint (a caution, not subtracted) | 5 tokens, $13,512.73 shown |
+| Jupiter check on the top 8 | 6 got a route, 2 had none; 3 compared (the rest were priced by Jupiter itself), largest gap 3.6% |
 
-Snapshot taken 2026-12-02 12:57 UTC; prices move.
+Snapshot taken 2026-12-02 14:15 UTC; prices move.
 
-The headline gap is small because most of the value sits in deep markets. The tail
-is where it goes wrong: 80 of the 118 holdings have no price anywhere, and the
-largest position (Frank, $8,968.43 shown) has a $604,173 pool but no Jupiter route
-to USDC at the time of the snapshot. The row says so rather than hiding it.
+Most of the gap is two tokens. Frank ($8,968.43 shown) and BP ($3,331.21 shown)
+each list one pool on GeckoTerminal that claims hundreds of thousands to millions
+in reserves, while GeckoTerminal's own total of reserves across all of that
+token's pools is thousands of times smaller. The pool figure does not add up, so
+no pool is used and the row counts as unsellable. Jupiter agrees: it reports
+Frank as not tradable and finds no route for BP. A wallet app still shows both
+at their last price.
 
 The example wallet is a public address chosen from GeckoTerminal trade and holder
 data for its mix of outcomes, with no personal link to this project. Its last
@@ -134,7 +137,9 @@ answered. The page also lists every call it made.
 
 - **Prices** come from GeckoTerminal's batched token endpoint, up to 30 mints per
   call, which keeps a 118-holding wallet inside the public rate limit. The same
-  payload's market cap and FDV feed the pool sanity check.
+  payload's market cap, FDV and total reserves feed the pool sanity check: a pool
+  is ignored when its reserve is over 50x the token's market cap or FDV, over 3x
+  the token's total reserves across all pools, or over 1000x its own 24h volume.
 - **Market depth** comes from the batched pool endpoint. Each pool's
   `reserve_in_usd`, `pool_fee_percentage`, dex id and `volume_usd.h24` feed the
   model above. This is the primary number; Jupiter is only the check.

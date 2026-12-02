@@ -73,3 +73,14 @@ describe('deepest-pool sanity filter', () => {
     expect(pickDeepestPool([pool('empty', 0, 100)], { marketCapUsd: null, fdvUsd: null }).pool).toBeNull();
   });
 });
+
+describe('total reserve check', () => {
+  it('drops a pool that reports far more than the token holds across all pools', () => {
+    const junk = { reserveUsd: 8_820_000, volume24hUsd: null } as unknown as PoolInfo;
+    expect(poolRejection(junk, { marketCapUsd: null, fdvUsd: 2_166_000_000, totalReserveUsd: 0.56 })).toMatch(/total reserves/);
+  });
+  it('keeps a pool when the total is consistent', () => {
+    const real = { reserveUsd: 600_000, volume24hUsd: null } as unknown as PoolInfo;
+    expect(poolRejection(real, { marketCapUsd: null, fdvUsd: 40_000_000, totalReserveUsd: 610_000 })).toBeNull();
+  });
+});

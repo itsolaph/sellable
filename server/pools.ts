@@ -10,7 +10,12 @@ export interface TokenSize {
   marketCapUsd: number | null;
   /** Fully diluted valuation in USD, when the index reports it. */
   fdvUsd: number | null;
+  /** The index's own total of reserves across every pool for the token. */
+  totalReserveUsd?: number | null;
 }
+
+/** A single pool may report at most this multiple of the token's total reserves. */
+export const MAX_RESERVE_TO_TOTAL = 3;
 
 export interface PoolPick {
   pool: PoolInfo | null;
@@ -42,6 +47,10 @@ export function poolRejection(pool: PoolInfo, size: TokenSize): string | null {
     if (reserve > MAX_RESERVE_TO_CAP * cap) {
       return `reserve is ${Math.round(reserve / cap)}x the token's market cap`;
     }
+  }
+  const total = positive(size.totalReserveUsd);
+  if (total !== null && reserve > MAX_RESERVE_TO_TOTAL * total) {
+    return `reserve is ${Math.round(reserve / total)}x the token's total reserves across all pools`;
   }
   const volume = positive(pool.volume24hUsd);
   if (volume !== null && reserve > MAX_RESERVE_TO_VOLUME * volume) {

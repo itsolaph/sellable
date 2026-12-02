@@ -325,18 +325,18 @@ function baseHolding(partial: Partial<Holding> & Pick<Holding, 'mint'>): Holding
 
 /**
  * A mark is not trusted when the holding is worth more than the whole token
- * (fdv or market cap), or more than 1000x every pool it trades in. Both happen
- * when a stray trade in a dust pool sets the price: one wallet then "shows"
- * billions. Such a holding is treated as having no price.
+ * (fdv or market cap). That happens when a stray trade in a dust pool sets the
+ * price: one wallet then "shows" billions. Such a holding is treated as having
+ * no price. A thin market alone is not a reason: wallets still show that mark,
+ * and the gap is the point.
  */
 export function markLooksWrong(
   holdingUsd: number,
-  meta: Pick<TokenMeta, 'fdvUsd' | 'marketCapUsd' | 'liquidityUsd'>,
+  meta: Pick<TokenMeta, 'fdvUsd' | 'marketCapUsd'>,
 ): boolean {
   if (!(holdingUsd > 0)) return false;
   const whole = Math.max(meta.fdvUsd ?? 0, meta.marketCapUsd ?? 0);
   if (whole > 0 && holdingUsd > whole * 1.05) return true;
-  if (meta.liquidityUsd != null && holdingUsd > 1_000 * Math.max(meta.liquidityUsd, 1)) return true;
   return false;
 }
 
@@ -362,7 +362,7 @@ function markedHolding(account: MergedTokenAccount, meta: TokenMeta | undefined,
       cg: noExit(
         'no-mark',
         marketAt,
-        'CoinGecko lists a price, but at that price this holding would be worth more than the whole token or its markets, so it is not counted.',
+        'CoinGecko lists a price, but at that price this holding would be worth more than the whole token, so it is not counted.',
       ),
     });
   }
@@ -490,6 +490,7 @@ export async function loadPortfolio(address: string, options: LoadOptions = {}):
     const pick = pickDeepestPool(candidates, {
       marketCapUsd: meta?.marketCapUsd ?? null,
       fdvUsd: meta?.fdvUsd ?? null,
+      totalReserveUsd: meta?.liquidityUsd ?? null,
     });
     if (pick.pool) sources.push(pick.pool.source);
     holding.pool = pick.pool;

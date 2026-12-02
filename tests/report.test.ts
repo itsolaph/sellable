@@ -188,12 +188,12 @@ describe('Jupiter check honesty', () => {
 
 describe('markLooksWrong', () => {
   it('rejects a holding worth more than the whole token', () => {
-    expect(markLooksWrong(34_800_000_000, { fdvUsd: 79_000_000, marketCapUsd: null, liquidityUsd: 2 })).toBe(true);
+    expect(markLooksWrong(34_800_000_000, { fdvUsd: 79_000_000, marketCapUsd: null })).toBe(true);
   });
-  it('rejects a holding worth 1000x its markets when no fdv is known', () => {
-    expect(markLooksWrong(5_000_000, { fdvUsd: null, marketCapUsd: null, liquidityUsd: 1_000 })).toBe(true);
+  it('keeps the mark of a thin token: wallets show it, and the gap is the point', () => {
+    expect(markLooksWrong(3_331, { fdvUsd: 2_166_000_000, marketCapUsd: null })).toBe(false);
   });
   it('keeps a normal holding', () => {
-    expect(markLooksWrong(8_968, { fdvUsd: 40_000_000, marketCapUsd: 30_000_000, liquidityUsd: 605_000 })).toBe(false);
+    expect(markLooksWrong(8_968, { fdvUsd: 40_000_000, marketCapUsd: 30_000_000 })).toBe(false);
   });
 });
