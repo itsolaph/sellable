@@ -19,8 +19,8 @@ Measured on a real wallet with 118 holdings (`FHpcNSe6tb2n15bAdq4BkeYWGyZKFD7yLY
 
 | | |
 |---|---|
-| Marked value | **$20,274.45** |
-| Cashable now | **$19,386.35** |
+| Marked value | **$20,278.89** |
+| Cashable now | **$19,390.85** |
 | Haircut | **4.38%** |
 | Holdings with no quote | **80** of 118 |
 | Rows where issuer control zeroes the balance | 3 |

@@ -44,7 +44,6 @@ const scale = initScale(document.getElementById('scale') as unknown as SVGSVGEle
 const popover = $('source-popover') as HTMLElement & { showPopover: () => void };
 
 let portfolio: Portfolio | null = null;
-let totals: Totals | null = null;
 let stream: EventSource | null = null;
 let connected: { wallet: WalletLike; account: WalletAccountLike } | null = null;
 let pendingRent: { transaction: string; netLamports: number } | null = null;
@@ -107,7 +106,6 @@ function openPopover(trigger: HTMLElement, build: () => Node[]): void {
 /* ── headline ──────────────────────────────────────────────────── */
 
 function paintTotals(next: Totals): void {
-  totals = next;
   $('fig-mark').textContent = next.markedUsd > 0 ? money(next.markedUsd) : '$—';
   $('fig-net').textContent = next.markedUsd > 0 ? money(next.cashableUsd) : '$—';
   $('fig-strip').hidden = next.markedUsd <= 0;
@@ -131,7 +129,6 @@ function paintTotals(next: Totals): void {
 }
 
 function paintEmpty(message: string): void {
-  totals = null;
   $('fig-mark').textContent = '$—';
   $('fig-net').textContent = '$—';
   $('fig-strip').hidden = true;
@@ -842,8 +839,7 @@ function wire(): void {
   $('rent-sign').addEventListener('click', () => void signRent());
 
   $('receipt-open').addEventListener('click', () => {
-    if (!portfolio || !totals) return;
-    buildReceipt(portfolio, totals);
+    if (!portfolio) return;
     const dialog = $('receipt-dialog') as HTMLDialogElement;
     dialog.showModal();
   });
