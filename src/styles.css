@@ -550,8 +550,6 @@ main {
   stroke: var(--signal);
   stroke-width: 2;
   stroke-linecap: round;
-  transform-origin: 210px 96px;
-  transition: transform 420ms var(--ease-settle);
 }
 
 .needle-hub {

@@ -2,13 +2,15 @@
  * The beam scale. One SVG, driven by three numbers: what wallets show, what
  * selling would pay, and the share lost between them.
  *
- * The beam rotates by clamp(lost %, 0, 50) * 0.5 degrees, so 20% lost is a
- * 10 degree tilt. The needle sweeps a dial above the pivot. Both are updated by
+ * The beam rotates by clamp(lost %, 0, 50) / 50 * 16 degrees, so 50% lost or
+ * more is a 16 degree tilt. The needle sweeps a dial above the pivot. Both are updated by
  * attribute, never by CSS width/height.
  */
 const PIVOT_X = 210;
 const PIVOT_Y = 158;
 const HALF_BEAM = 154;
+/** Tilt at 50% lost or more. Kept small so the pans stay inside the frame. */
+const MAX_TILT_DEG = 16;
 const NEEDLE_LEN = 56;
 
 export interface ScaleReading {
@@ -68,17 +70,10 @@ export function initScale(svg: SVGSVGElement): { update: (r: ScaleReading) => vo
 
   const apply = (angle: number): void => {
     beamGroup.setAttribute('transform', `rotate(${angle.toFixed(3)} ${PIVOT_X} ${PIVOT_Y})`);
-    const rad = (angle * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
-    left.setAttribute(
-      'transform',
-      `translate(${(PIVOT_X - HALF_BEAM * cos).toFixed(2)} ${(PIVOT_Y - HALF_BEAM * sin).toFixed(2)}) rotate(${(-angle).toFixed(3)})`,
-    );
-    right.setAttribute(
-      'transform',
-      `translate(${(PIVOT_X + HALF_BEAM * cos).toFixed(2)} ${(PIVOT_Y + HALF_BEAM * sin).toFixed(2)}) rotate(${(-angle).toFixed(3)})`,
-    );
+    // The pans live inside the rotated beam group, so place them at the
+    // unrotated beam ends and counter-rotate them to hang straight down.
+    left.setAttribute('transform', `translate(${PIVOT_X - HALF_BEAM} ${PIVOT_Y}) rotate(${(-angle).toFixed(3)})`);
+    right.setAttribute('transform', `translate(${PIVOT_X + HALF_BEAM} ${PIVOT_Y}) rotate(${(-angle).toFixed(3)})`);
     needle.setAttribute('transform', `rotate(${(-angle).toFixed(3)} ${PIVOT_X} ${PIVOT_Y})`);
   };
 
@@ -100,7 +95,7 @@ export function initScale(svg: SVGSVGElement): { update: (r: ScaleReading) => vo
   const update = (reading: ScaleReading): void => {
     const cut = Number.isFinite(reading.haircutPct) ? reading.haircutPct : 0;
     const clamped = Math.max(0, Math.min(50, cut));
-    target = -(clamped * 0.5);
+    target = -(clamped * MAX_TILT_DEG) / 50;
     if (reduce.matches) {
       current = target;
       apply(current);
