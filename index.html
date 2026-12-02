@@ -60,13 +60,13 @@
             </form>
 
             <div class="hero-meta">
-              <p class="example-tag" id="example-tag" hidden>
-                <span class="chip" id="example-label">Example wallet</span>
-                <button class="link-button" id="try-own" type="button">Try your own</button>
-              </p>
               <p class="samples-line">
-                <span>Examples:</span>
+                <span>Try:</span>
                 <span class="samples" id="samples"></span>
+                <span class="example-tag" id="example-tag" hidden>
+                  <span class="visually-hidden" id="example-label">Example wallet</span>
+                  <button class="link-button" id="try-own" type="button">Paste your own</button>
+                </span>
               </p>
             </div>
             <p class="form-note" id="form-note">Read-only. Nothing is signed.</p>
@@ -76,8 +76,8 @@
             <p class="source-strip-lead">Prices and pools from</p>
             <ul class="source-marks" aria-label="Data sources">
               <li><a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">CoinGecko</a></li>
-              <li>GeckoTerminal</li>
-              <li>Jupiter <span class="source-marks-note">(check)</span></li>
+              <li><a href="https://www.geckoterminal.com/" target="_blank" rel="noreferrer">GeckoTerminal</a></li>
+              <li><a href="https://station.jup.ag/docs/apis/swap-api" target="_blank" rel="noreferrer">Jupiter</a> <span class="source-marks-note">(check)</span></li>
             </ul>
             <p class="rail-sol" id="rail-sol" title="SOL price from CoinGecko"></p>
           </div>
@@ -130,6 +130,10 @@
               <p class="fig-sub" id="fig-sub">
                 Paste a Solana wallet address to see what it would sell for right now.
               </p>
+              <ul class="sub-stats" id="sub-stats" hidden>
+                <li><strong id="sub-unsellable"></strong> nobody will buy</li>
+                <li><strong id="sub-unpriced"></strong> with no price</li>
+              </ul>
               <p class="fig-snapshot" id="fig-snapshot" hidden></p>
               <div class="progress" id="progress" hidden aria-live="polite">
                 <p class="progress-row">
@@ -190,6 +194,14 @@
               </thead>
               <tbody id="manifest-body"></tbody>
             </table>
+            <button
+              class="table-more"
+              id="table-more"
+              type="button"
+              aria-expanded="false"
+              aria-controls="manifest-body"
+              hidden
+            ></button>
             <div class="table-wait">
               <div class="wait-rows" aria-hidden="true">
                 <span></span><span></span><span></span><span></span>
@@ -329,10 +341,13 @@
               one transaction that closes them and sends the SOL back to you. You sign it
               in your own wallet.
             </p>
-            <p class="walletline">
-              <button class="pill pill-lime" id="connect" type="button">Connect a wallet</button>
-              <span class="wallet-state" id="wallet-state">to close them. Checking a wallet never needs this.</span>
+            <p class="wallet-state" id="wallet-state">
+              Connect a wallet to close them. Checking a wallet never needs this.
             </p>
+            <div class="walletline">
+              <button class="pill pill-lime" id="connect" type="button">Connect a wallet</button>
+              <button class="link-button" id="disconnect" type="button" hidden>Disconnect</button>
+            </div>
           </div>
 
           <div class="band-media">
@@ -362,13 +377,21 @@
                 <div><dt>Simulation</dt><dd id="rent-sim"></dd></div>
               </dl>
               <div class="rent-actions">
-                <button class="pill pill-ink" id="rent-build" type="button" disabled>
+                <button
+                  class="pill pill-ink"
+                  id="rent-build"
+                  type="button"
+                  disabled
+                  title="Connect a wallet first"
+                  aria-describedby="rent-hint"
+                >
                   Build the close transaction
                 </button>
                 <button class="pill pill-lime" id="rent-sign" type="button" disabled hidden>
                   Sign it in the wallet
                 </button>
               </div>
+              <p class="rent-hint" id="rent-hint">Connect a wallet first.</p>
               <p class="rent-note" id="rent-note"></p>
             </div>
           </div>

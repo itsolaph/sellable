@@ -54,6 +54,10 @@ let pendingRent: { transaction: string; netLamports: number } | null = null;
 let checkedAt = '';
 let estimateCount = 0;
 const expanded = new Set<string>();
+/** The token table shows this many rows until "Show all" is pressed. */
+const ROWS_SHOWN = 8;
+let showAllRows = false;
+let rowCount = 0;
 
 /* ── small DOM helpers ─────────────────────────────────────────── */
 
@@ -194,15 +198,33 @@ function paintTotals(next: Totals): void {
     }
   }
 
-  if (has) $('fig-sub').textContent = gapSentence(next);
   const caution = cautionSentence(next);
   $('fig-caution').hidden = !has || !caution;
   $('fig-caution').textContent = caution ?? '';
 }
 
+/** The status card's sentence: what the check is doing, or why it stopped. */
+function setSub(message: string): void {
+  $('fig-sub').textContent = message;
+  $('fig-sub').hidden = false;
+  $('sub-stats').hidden = true;
+}
+
+/** A finished report: two short stat rows in place of the long sentence. */
+function paintSubStats(t: Totals): void {
+  if (t.markedUsd <= 0) {
+    setSub('Nothing in this wallet has a price to sell at.');
+    return;
+  }
+  $('sub-unsellable').textContent = money(t.unsellableUsd);
+  $('sub-unpriced').textContent = `${t.unpricedCount} ${t.unpricedCount === 1 ? 'token' : 'tokens'}`;
+  $('fig-sub').hidden = true;
+  $('sub-stats').hidden = false;
+}
+
 function paintEmpty(message: string): void {
   paintTotals(summarize([]));
-  $('fig-sub').textContent = message;
+  setSub(message);
   $('manifest-table').hidden = true;
   $('empty-state').hidden = false;
 }
@@ -401,7 +423,9 @@ function renderRows(list: Holding[]): void {
 
   list.forEach((holding, index) => {
     const detailId = `detail-${index}`;
+    const extra = index >= ROWS_SHOWN;
     const row = node('tr', holding.cg.status === 'blocked' ? 'is-blocked' : '');
+    if (extra) row.classList.add('is-extra');
     row.dataset.mint = holding.mint;
     row.append(tokenCell(holding, detailId));
 
@@ -445,7 +469,7 @@ function renderRows(list: Holding[]): void {
     row.append(numCell('lost', lostCell, 'lost-cell'));
     rows.push(row);
 
-    const detailRow = node('tr', 'detail-row');
+    const detailRow = node('tr', extra ? 'detail-row is-extra' : 'detail-row');
     detailRow.id = detailId;
     detailRow.hidden = !expanded.has(holding.mint);
     const detailCell = node('td');
@@ -456,6 +480,18 @@ function renderRows(list: Holding[]): void {
   });
 
   body.replaceChildren(...rows);
+  rowCount = list.length;
+  paintTableMore();
+}
+
+/** The first ROWS_SHOWN rows always show; the button reveals or folds the rest. */
+function paintTableMore(): void {
+  const more = $<HTMLButtonElement>('table-more');
+  const folds = rowCount > ROWS_SHOWN;
+  $('manifest-table').dataset.collapsed = String(folds && !showAllRows);
+  more.hidden = !folds;
+  more.setAttribute('aria-expanded', String(folds && showAllRows));
+  more.textContent = showAllRows ? `Show the first ${ROWS_SHOWN} only` : `Show all ${rowCount} tokens`;
 }
 
 function renderManifest(next: Portfolio): void {
@@ -582,6 +618,7 @@ function buildReceipt(next: Portfolio, totalsNow: Totals): void {
 function paintFinished(next: Portfolio, totalsNow: Totals, finishedAt: string): void {
   portfolio = next;
   paintTotals(totalsNow);
+  paintSubStats(totalsNow);
   renderManifest(next);
   paintTicket(next, totalsNow, finishedAt);
   paintSources(next);
@@ -619,7 +656,12 @@ function paintExampleTag(): void {
   const value = ($('address') as HTMLInputElement).value.trim();
   const sample = SAMPLE_WALLETS.find((item) => item.address === value);
   $('example-tag').hidden = !sample;
-  if (sample) $('example-label').textContent = sample.label;
+  if (sample) $('example-label').textContent = `Showing ${sample.label}.`;
+  // The loaded example is marked in the "Try:" row instead of a second chip.
+  for (const button of $('samples').querySelectorAll<HTMLButtonElement>('button')) {
+    if (sample && button.dataset.address === sample.address) button.setAttribute('aria-current', 'true');
+    else button.removeAttribute('aria-current');
+  }
 }
 
 function paintLive(): void {
@@ -643,6 +685,9 @@ function check(address: string): void {
   live = null;
   holdingSnapshot = false;
   expanded.clear();
+  showAllRows = false;
+  rowCount = 0;
+  paintTableMore();
   setProgress('Starting the check');
   // Back to skeletons: a new wallet's figures must not roll from the last one's.
   paintTotals(summarize([]));
@@ -653,7 +698,7 @@ function check(address: string): void {
   $<HTMLButtonElement>('receipt-open').disabled = true;
   $('dust').hidden = true;
   $('rent-summary').hidden = true;
-  $('fig-sub').textContent = 'Reading balances, prices and markets. A wallet with many tokens takes about a minute.';
+  setSub('Reading balances, prices and markets. A wallet with many tokens takes about a minute.');
 
   const events = new EventSource(`/api/stream/${encodeURIComponent(cleaned)}`);
   stream = events;
@@ -738,7 +783,7 @@ function check(address: string): void {
     $('rent-note').textContent = connected
       ? 'The transaction is simulated before you sign. Nothing leaves this page unsigned.'
       : '';
-    $<HTMLButtonElement>('rent-build').disabled = !connected;
+    paintRentGate(connected !== null);
     if (button) button.disabled = false;
     history.replaceState(null, '', `#/w/${live.address}`);
     events.close();
@@ -778,7 +823,7 @@ function fail(message: string): void {
     return;
   }
   if (portfolio) {
-    $('fig-sub').textContent = message;
+    setSub(message);
     return;
   }
   paintEmpty(message);
@@ -786,25 +831,37 @@ function fail(message: string): void {
 
 /* ── wallet ────────────────────────────────────────────────────── */
 
+/**
+ * The build button stays disabled until a wallet is connected and its check
+ * has finished; the hint line under it says which of the two it is waiting on.
+ */
+function paintRentGate(ready: boolean): void {
+  const build = $<HTMLButtonElement>('rent-build');
+  build.disabled = !ready;
+  const hint = !connected
+    ? 'Connect a wallet first.'
+    : ready
+      ? ''
+      : 'Waiting for the check of this wallet to finish.';
+  $('rent-hint').textContent = hint;
+  $('rent-hint').hidden = !hint;
+  if (hint) build.title = hint;
+  else build.removeAttribute('title');
+}
+
 function paintWallet(): void {
   const state = $('wallet-state');
   if (!connected) {
-    state.replaceChildren(document.createTextNode('to close them. Checking a wallet never needs this.'));
+    state.textContent = 'Connect a wallet to close them. Checking a wallet never needs this.';
     $('connect').textContent = 'Connect a wallet';
-    $<HTMLButtonElement>('rent-build').disabled = true;
+    $('disconnect').hidden = true;
+    paintRentGate(false);
     return;
   }
-  state.replaceChildren(document.createTextNode(`connected as ${shortAddress(connected.account.address, 4, 4)}. `));
-  const out = node('button', 'link-button', 'Disconnect');
-  out.type = 'button';
-  out.addEventListener('click', async () => {
-    if (connected) await disconnectWallet(connected.wallet).catch(() => undefined);
-    connected = null;
-    pendingRent = null;
-    paintWallet();
-  });
-  state.append(out);
+  state.textContent = `Connected as ${shortAddress(connected.account.address, 4, 4)}. Checking a wallet never needs this.`;
   $('connect').textContent = connected.wallet.name;
+  $('disconnect').hidden = false;
+  paintRentGate(false);
 }
 
 function offerWallets(trigger: HTMLElement): void {
@@ -936,13 +993,24 @@ function wire(): void {
   });
 
   const samples = $('samples');
-  for (const sample of SAMPLE_WALLETS) {
+  SAMPLE_WALLETS.forEach((sample, index) => {
+    if (index > 0) {
+      const dot = node('span', 'samples-dot', '·');
+      dot.setAttribute('aria-hidden', 'true');
+      samples.append(dot);
+    }
     const button = node('button', undefined, sample.label);
     button.type = 'button';
     button.title = `Check ${sample.address}`;
+    button.dataset.address = sample.address;
     button.addEventListener('click', () => check(sample.address));
     samples.append(button);
-  }
+  });
+
+  $('table-more').addEventListener('click', () => {
+    showAllRows = !showAllRows;
+    paintTableMore();
+  });
 
   $('try-own').addEventListener('click', () => {
     address.value = '';
@@ -952,6 +1020,14 @@ function wire(): void {
 
   $('connect').addEventListener('click', (event) => {
     offerWallets(event.currentTarget as HTMLElement);
+  });
+
+  $('disconnect').addEventListener('click', async () => {
+    if (connected) await disconnectWallet(connected.wallet).catch(() => undefined);
+    connected = null;
+    pendingRent = null;
+    paintWallet();
+    $('connect').focus();
   });
 
   $('rent-build').addEventListener('click', () => void buildRent());

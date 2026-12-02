@@ -450,7 +450,7 @@ input {
 .hero-side {
   display: grid;
   gap: 20px;
-  align-content: end;
+  align-content: start;
 }
 
 @media (min-width: 900px) {
@@ -463,7 +463,8 @@ input {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     column-gap: 64px;
     row-gap: 0;
-    align-items: end;
+    /* Headline and copy column share a top edge. */
+    align-items: start;
   }
 
   .hero-title {
@@ -491,9 +492,14 @@ input {
   color: var(--ink);
   font-family: var(--font-address);
   font-size: 15px;
+  /* A long address ends in an ellipsis instead of running under the button. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .check-form input::placeholder {
+  text-overflow: ellipsis;
   font-family: var(--font-body);
   color: var(--ink-2);
   opacity: 1;
@@ -518,9 +524,11 @@ input {
   }
 
   .check-form input {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
     height: 48px;
-    padding: 0 18px;
+    padding: 0 12px 0 18px;
   }
 
   .check-button {
@@ -538,23 +546,27 @@ input {
   color: var(--on-dark-2);
 }
 
-.example-tag,
+/* One row: "Try: Example wallet · Second example", then "Paste your own"
+   once an example is loaded. The loaded example is marked, not repeated. */
 .samples-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+  align-items: baseline;
+  gap: 6px 10px;
 }
 
-.chip {
+.example-tag {
   display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--on-dark);
-  font-weight: 500;
+  margin-left: 6px;
+}
+
+.samples-dot {
+  color: var(--on-dark-2);
+}
+
+.samples button[aria-current="true"] {
+  font-weight: 600;
+  text-decoration-color: var(--on-dark);
 }
 
 .hero .link-button,
@@ -571,7 +583,8 @@ input {
 .samples {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  align-items: baseline;
+  gap: 4px 8px;
 }
 
 .samples button {
@@ -619,9 +632,27 @@ input {
   color: var(--on-dark-2);
 }
 
+.source-marks li {
+  white-space: nowrap;
+}
+
+/* All three sources are links and look the same: underline on hover only. */
+.source-marks a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms ease-out;
+}
+
+.source-marks a:hover {
+  text-decoration-color: currentColor;
+}
+
 .source-marks-note {
   font-weight: 500;
-  font-size: 15px;
+  font-size: 0.75em;
 }
 
 .rail-sol {
@@ -653,6 +684,26 @@ input {
   .source-strip,
   .source-marks {
     color: var(--on-dark);
+  }
+
+  /* Label and SOL price share the first row; the links wrap underneath. */
+  .source-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 10px 16px;
+  }
+
+  .source-marks {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 6px 18px;
+    font-size: clamp(14px, 4.2vw, 18px);
+  }
+
+  .rail-sol {
+    margin-left: 0;
+    text-align: right;
   }
 }
 
@@ -725,6 +776,28 @@ input {
 
 .card-a {
   padding: 24px 24px 20px;
+}
+
+/* Phone: the result card sits in the flow, pulled 40px up over the photo's
+   bottom edge, inset 16px so it clears the photo's rounded corners. */
+@media (max-width: 639px) {
+  .panel-cards {
+    margin-top: -40px;
+    padding-inline: 16px;
+  }
+
+  .card-a {
+    padding-bottom: 24px;
+  }
+
+  .card-foot .pill {
+    max-width: 100%;
+    height: auto;
+    min-height: 40px;
+    padding-block: 10px;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .card-b {
@@ -906,6 +979,22 @@ input {
   color: var(--ink);
 }
 
+/* After a report: two short stat rows instead of the long sentence. */
+.sub-stats {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.sub-stats strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
 .fig-snapshot {
   display: flex;
   align-items: baseline;
@@ -1022,11 +1111,13 @@ input {
   }
 }
 
+/* Content is top-aligned and every tile has the same padding, so the big
+   figures share one baseline whether or not a tile has a small line. */
 .tile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px;
   min-height: 150px;
   padding: 24px 14px;
@@ -1050,8 +1141,14 @@ input {
 .tile-value {
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 4px;
   width: 100%;
+}
+
+/* Reserve the small line's height so the labels line up too. */
+.tile-value:not(:empty) {
+  grid-template-rows: auto minmax(20px, auto);
 }
 
 .tile-value:empty::before {
@@ -1270,15 +1367,50 @@ body:not(:has(#progress:not([hidden]))) .wait-text {
   width: 40%;
 }
 
+/* Number columns and their headers: right-aligned, tabular figures. This
+   covers the text states too ("can't be sold", "—"). */
 .manifest-table th.num,
-.manifest-table td.num {
+.manifest-table td.num,
+.manifest-table td.num .src {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .manifest-table td.num {
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* First eight rows until "Show all" is pressed. */
+.manifest-table[data-collapsed="true"] tr.is-extra {
+  display: none;
+}
+
+.table-more {
+  display: block;
+  width: 100%;
+  padding: 16px 20px;
+  /* The last visible row already draws the line above. */
+  border: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.table-more:hover {
+  background: var(--surface);
+}
+
+.table-more:focus-visible {
+  outline-offset: -2px;
+}
+
+.table-card:has(.manifest-table[hidden]) .table-more {
+  display: none;
 }
 
 .m-short {
@@ -1819,7 +1951,9 @@ body:not(:has(#progress:not([hidden]))) .wait-text {
   width: 100%;
   height: var(--photo-h);
   object-fit: cover;
-  object-position: 75% 40%;
+  /* Her face sits about 68% across and a third down; on phones the card sits
+     under the photo, so only the horizontal crop matters. */
+  object-position: 72% 30%;
   border-radius: var(--r-card);
   background: var(--surface);
 }
@@ -1827,6 +1961,10 @@ body:not(:has(#progress:not([hidden]))) .wait-text {
 @media (min-width: 900px) {
   .split-photo {
     height: 540px;
+    /* At 540px tall the 1024x576 photo is 960px wide. This keeps her face
+       centred at 78% of the frame at any column width, clear of the card in
+       the bottom-left: offset = 0.78 x frame - 656px (face x at this scale). */
+    object-position: calc(78% + 93px) 50%;
   }
 }
 
@@ -1839,10 +1977,15 @@ body:not(:has(#progress:not([hidden]))) .wait-text {
 @media (min-width: 900px) {
   .source-card {
     position: absolute;
-    left: 24px;
-    bottom: 24px;
-    width: min(380px, 72%);
+    left: 20px;
+    bottom: 20px;
+    width: 360px;
+    max-width: 60%;
     margin: 0;
+  }
+
+  .source-card .source-list {
+    max-height: 196px;
   }
 }
 
@@ -2011,17 +2154,20 @@ body:not(:has(#progress:not([hidden]))) .wait-text {
   font-size: 17px;
 }
 
+/* The helper sentence on its own line, then the buttons in a row under it. */
+.wallet-state {
+  margin-top: 28px;
+  max-width: 44ch;
+  font-size: 14px;
+}
+
 .walletline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 16px;
-  margin-top: 32px;
+  gap: 14px 20px;
+  margin-top: 16px;
   font-size: 14px;
-}
-
-.wallet-state {
-  max-width: 34ch;
 }
 
 .band .link-button {
@@ -2125,6 +2271,17 @@ body:not(:has(#progress:not([hidden]))) .wait-text {
   height: 42px;
   padding: 0 18px;
   font-size: 14px;
+}
+
+/* Says why the build button is disabled, so it does not look broken. */
+.rent-hint {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.rent-hint:empty {
+  display: none;
 }
 
 .rent-note {
