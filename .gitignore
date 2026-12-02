@@ -1,0 +1,4 @@
+.brief/
+node_modules/
+dist/
+.env
