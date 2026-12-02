@@ -255,7 +255,7 @@ function dustExit(at: string): CgExit {
 export function holdingFlags(holding: Holding): string[] {
   const flags: string[] = [];
   const security = holding.security;
-  if (!holding.hasMark) flags.push('no price found');
+  if (!holding.hasMark) flags.push(holding.flags.includes('price looks wrong') ? 'price looks wrong' : 'no price found');
   if (security?.verdict === 'frozen') flags.push('your accounts are frozen');
   if (security?.verdict === 'honeypot') flags.push('reported honeypot');
   if (security && security.verdict !== 'frozen' && security.frozenShare > 0) {
@@ -323,9 +323,49 @@ function baseHolding(partial: Partial<Holding> & Pick<Holding, 'mint'>): Holding
   };
 }
 
+/**
+ * A mark is not trusted when the holding is worth more than the whole token
+ * (fdv or market cap), or more than 1000x every pool it trades in. Both happen
+ * when a stray trade in a dust pool sets the price: one wallet then "shows"
+ * billions. Such a holding is treated as having no price.
+ */
+export function markLooksWrong(
+  holdingUsd: number,
+  meta: Pick<TokenMeta, 'fdvUsd' | 'marketCapUsd' | 'liquidityUsd'>,
+): boolean {
+  if (!(holdingUsd > 0)) return false;
+  const whole = Math.max(meta.fdvUsd ?? 0, meta.marketCapUsd ?? 0);
+  if (whole > 0 && holdingUsd > whole * 1.05) return true;
+  if (meta.liquidityUsd != null && holdingUsd > 1_000 * Math.max(meta.liquidityUsd, 1)) return true;
+  return false;
+}
+
 function markedHolding(account: MergedTokenAccount, meta: TokenMeta | undefined, marketAt: string): Holding {
-  const hasMark = Boolean(meta && meta.priceUsd > 0);
+  const priced = Boolean(meta && meta.priceUsd > 0);
+  const suspect = priced && markLooksWrong(account.uiAmount * meta!.priceUsd, meta!);
+  const hasMark = priced && !suspect;
   const priceUsd = hasMark ? meta!.priceUsd : 0;
+  if (suspect) {
+    return baseHolding({
+      mint: account.mint,
+      symbol: meta?.symbol || `${account.mint.slice(0, 4)}…`,
+      name: meta?.name || 'Unlisted token',
+      image: meta?.image ?? null,
+      decimals: account.decimals,
+      rawAmount: account.sellableRawAmount,
+      amount: account.uiAmount,
+      sellableAmount: account.sellableAmount,
+      program: account.program,
+      accountCount: account.accountCount,
+      liquidityUsd: meta?.liquidityUsd ?? null,
+      flags: ['price looks wrong'],
+      cg: noExit(
+        'no-mark',
+        marketAt,
+        'CoinGecko lists a price, but at that price this holding would be worth more than the whole token or its markets, so it is not counted.',
+      ),
+    });
+  }
   return baseHolding({
     mint: account.mint,
     symbol: meta?.symbol || `${account.mint.slice(0, 4)}…`,

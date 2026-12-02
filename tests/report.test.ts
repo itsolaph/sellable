@@ -4,6 +4,7 @@ import {
   cgEstimate,
   holdingFlags,
   majorExit,
+  markLooksWrong,
   securityFor,
 } from '../server/report.js';
 import type { KeyedSecurity } from '../server/coingecko.js';
@@ -182,5 +183,17 @@ describe('Jupiter check honesty', () => {
     expect(row.divergencePct).toBeGreaterThan(15);
     expect(row.divergenceFlag).toBe(true);
     expect(row.flags.some((flag) => flag.startsWith('Jupiter differs'))).toBe(true);
+  });
+});
+
+describe('markLooksWrong', () => {
+  it('rejects a holding worth more than the whole token', () => {
+    expect(markLooksWrong(34_800_000_000, { fdvUsd: 79_000_000, marketCapUsd: null, liquidityUsd: 2 })).toBe(true);
+  });
+  it('rejects a holding worth 1000x its markets when no fdv is known', () => {
+    expect(markLooksWrong(5_000_000, { fdvUsd: null, marketCapUsd: null, liquidityUsd: 1_000 })).toBe(true);
+  });
+  it('keeps a normal holding', () => {
+    expect(markLooksWrong(8_968, { fdvUsd: 40_000_000, marketCapUsd: 30_000_000, liquidityUsd: 605_000 })).toBe(false);
   });
 });
