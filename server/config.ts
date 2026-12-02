@@ -36,4 +36,18 @@ export function coingeckoHeaders(): Record<string, string> {
   return { [header]: config.coingeckoKey };
 }
 
+/**
+ * Onchain (GeckoTerminal) data. With a paid key it comes from the keyed CoinGecko
+ * onchain API, which has far higher limits; without one, from the public host.
+ */
+export function onchainBase(): string {
+  return config.plan === 'pro' && config.coingeckoKey
+    ? `${config.coingecko.proBase}/onchain`
+    : config.geckoterminalBase;
+}
+
+export function onchainKeyed(): boolean {
+  return config.plan === 'pro' && config.coingeckoKey.length > 0;
+}
+
 export const hasCoinGeckoKey = (): boolean => config.coingeckoKey.length > 0;

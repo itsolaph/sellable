@@ -121,8 +121,8 @@ Request discipline is deliberate: GeckoTerminal calls are serialised at one per
 | What | Source | Endpoint | Auth |
 |---|---|---|---|
 | Balances, frozen state, rent | Solana JSON-RPC | `getTokenAccountsByOwner` (Token + Token-2022), `getMultipleAccounts` | none |
-| Price, market cap, FDV, symbol, name, image | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/tokens/multi/{addresses}` | none (public tier) |
-| Pools: reserves, fee, dex, 24h volume | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/pools/multi/{addresses}` | none (public tier) |
+| Price, market cap, FDV, symbol, name, image | CoinGecko onchain (GeckoTerminal) | `GET /api/v3/onchain/networks/solana/tokens/multi/{addresses}` with a paid key, else the public `GET /api/v2/...` twin | paid key optional |
+| Pools: reserves, fee, dex, 24h volume | CoinGecko onchain (GeckoTerminal) | `GET /api/v3/onchain/networks/solana/pools/multi/{addresses}` with a paid key, else the public `GET /api/v2/...` twin | paid key optional |
 | SOL price | CoinGecko | `GET /api/v3/simple/price?ids=solana&vs_currencies=usd` | none |
 | SOL price fallback | CoinGecko on GeckoTerminal | `GET /api/v2/networks/solana/tokens/multi/So11111111111111111111111111111111111111112` | none |
 | Mint and freeze authority | Solana JSON-RPC mint account | `getMultipleAccounts` (parsed mint) | none |

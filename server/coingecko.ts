@@ -1,6 +1,13 @@
 import type { PoolInfo, PoolModel, SourceRef } from '../shared/types.js';
 import { Queue, sleep, TtlCache } from './cache.js';
-import { coingeckoBase, coingeckoHeaders, config, hasCoinGeckoKey } from './config.js';
+import {
+  coingeckoBase,
+  coingeckoHeaders,
+  config,
+  hasCoinGeckoKey,
+  onchainBase,
+  onchainKeyed,
+} from './config.js';
 import { fetchJson } from './http.js';
 import { WSOL_MINT } from './solana.js';
 
@@ -11,7 +18,12 @@ const cache = new TtlCache();
  * fifth call, so the queue is deliberately slower than the docs and every 429 is
  * retried with a long backoff rather than cached as a failure.
  */
-const gtQueue = new Queue(6500);
+const publicQueue = new Queue(6500);
+/** The keyed onchain API allows hundreds of calls a minute; keep a small gap anyway. */
+const keyedQueue = new Queue(150);
+const gtQueue = { run: <T>(fn: () => Promise<T>): Promise<T> => (onchainKeyed() ? keyedQueue : publicQueue).run(fn) };
+const onchainEndpoint = (path: string): string =>
+  onchainKeyed() ? `GET /api/v3/onchain${path}` : `GET /api/v2${path}`;
 
 interface GtTokenAttributes {
   address: string;
@@ -109,7 +121,7 @@ export function poolModel(dex: string): PoolModel {
 function tokenSource(at: string, count: number): SourceRef {
   return {
     label: 'CoinGecko: GeckoTerminal token info',
-    endpoint: 'GET /api/v2/networks/solana/tokens/multi/{addresses}',
+    endpoint: onchainEndpoint('/networks/solana/tokens/multi/{addresses}'),
     at,
     detail: `${count} token${count === 1 ? '' : 's'} in this response`,
     href: 'https://docs.coingecko.com/reference/onchain-tokens-multi',
@@ -119,7 +131,7 @@ function tokenSource(at: string, count: number): SourceRef {
 /**
  * Public GeckoTerminal token info. Batched 30 at a time and cached per mint, so a
  * 150-token wallet costs five calls, not 150. This is the price and pool source;
- * no key is required, and a key is not needed for it.
+ * it works without a key, and a paid key moves it to the keyed onchain API.
  */
 export async function getTokenInfo(mints: string[]): Promise<Map<string, TokenMeta>> {
   const unique = [...new Set(mints)];
@@ -135,13 +147,17 @@ export async function getTokenInfo(mints: string[]): Promise<Map<string, TokenMe
 
   for (let i = 0; i < missing.length; i += 30) {
     const chunk = missing.slice(i, i + 30);
-    const url = `${config.geckoterminalBase}/networks/solana/tokens/multi/${chunk.join(',')}`;
+    const url = `${onchainBase()}/networks/solana/tokens/multi/${chunk.join(',')}`;
     let payload: { data?: GtToken[] } | null = null;
     let at = '';
     for (let attempt = 0; attempt < 3 && !payload; attempt++) {
       try {
         const response = await gtQueue.run(() =>
-          fetchJson<{ data?: GtToken[] }>(url, { timeoutMs: 25_000, retries: 2 }),
+          fetchJson<{ data?: GtToken[] }>(url, {
+            timeoutMs: 25_000,
+            retries: 2,
+            headers: onchainKeyed() ? coingeckoHeaders() : {},
+          }),
         );
         payload = response.data;
         at = response.at;
@@ -190,13 +206,17 @@ export async function getPoolsByIds(ids: string[]): Promise<Map<string, PoolInfo
 
   for (let i = 0; i < missing.length; i += 30) {
     const chunk = missing.slice(i, i + 30);
-    const url = `${config.geckoterminalBase}/networks/solana/pools/multi/${chunk.join(',')}`;
+    const url = `${onchainBase()}/networks/solana/pools/multi/${chunk.join(',')}`;
     let payload: { data?: GtPool[] } | null = null;
     let at = '';
     for (let attempt = 0; attempt < 3 && !payload; attempt++) {
       try {
         const response = await gtQueue.run(() =>
-          fetchJson<{ data?: GtPool[] }>(url, { timeoutMs: 25_000, retries: 2 }),
+          fetchJson<{ data?: GtPool[] }>(url, {
+            timeoutMs: 25_000,
+            retries: 2,
+            headers: onchainKeyed() ? coingeckoHeaders() : {},
+          }),
         );
         payload = response.data;
         at = response.at;
@@ -223,7 +243,7 @@ export async function getPoolsByIds(ids: string[]): Promise<Map<string, PoolInfo
         deepest: false,
         source: {
           label: 'CoinGecko: GeckoTerminal pool info',
-          endpoint: 'GET /api/v2/networks/solana/pools/multi/{addresses}',
+          endpoint: onchainEndpoint('/networks/solana/pools/multi/{addresses}'),
           at,
           detail: `${a.pool_name || a.name || a.address}`,
           href: 'https://docs.coingecko.com/reference/onchain-pools-multi',
