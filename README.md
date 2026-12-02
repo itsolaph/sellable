@@ -174,6 +174,12 @@ npm run dev               # API on :8899, web on :5173
 Open `http://localhost:5173`, paste a wallet, or use the sample. A cold weigh of a
 118-holding wallet takes 30–60 seconds; the page fills in as rows are priced.
 
+For a single-port build:
+
+```bash
+npm run build && npm start   # serves dist/ and the API on :8899
+```
+
 Other scripts:
 
 ```bash
