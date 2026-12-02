@@ -244,3 +244,7 @@ Not financial advice. It is a scale, and scales can be wrong.
 ![The manifest: one row per holding, with the pool that would absorb the sale](docs/manifest.png)
 
 ![The cash-out receipt: screenshot-sized, every line linked to its data source](docs/receipt.png)
+
+![On a phone: each holding becomes a data card, still with its pool and check](docs/mobile.png)
+
+Built for the Long Tail hackathon, Consumer track.
