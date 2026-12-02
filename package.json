@@ -16,9 +16,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.2.6",
-    "@fontsource/barlow-condensed": "^5.2.6",
-    "@fontsource/ibm-plex-mono": "^5.2.6",
     "@solana/spl-token": "^0.4.13",
     "@solana/web3.js": "^1.98.4",
     "@wallet-standard/app": "^1.1.0",

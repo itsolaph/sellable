@@ -5,7 +5,7 @@ everything now, next to the value wallet apps show (price times balance).
 
 **Live:** [sellable.onrender.com](https://sellable.onrender.com) (free tier: the first load after a quiet spell takes about a minute to wake).
 
-![The hero: what wallets show, struck through, over what you'd actually get, with the scale tilted by the share lost when selling](docs/hero.png)
+![The hero: what wallets show, struck through, over what you'd actually get, with the share lost when selling](docs/hero.png)
 
 Wallet apps multiply each balance by the last price. That assumes you can sell the
 whole balance at that price, which is not true for a thin market. Sellable prices
@@ -66,7 +66,7 @@ it at once with a "snapshot from ..., refreshing" note while a live check runs.
   subtracted.
 - **Cross-checks with Jupiter** on the top 8 rows, flagging any row where the two
   disagree by more than 15%.
-- **Prints a receipt**: shown, lost, you'd get, row by row.
+- **Makes a share card**: shown, lost, you'd get, row by row, printable to PDF.
 - **Gets back SOL from empty token accounts.** With a connected wallet it builds one
   `closeAccount` batch, simulates it, and hands it to the wallet to sign.
 
@@ -152,8 +152,8 @@ answered. The page also lists every call it made.
   `api.coingecko.com`; `COINGECKO_PLAN=pro` sends `x-cg-pro-api-key` to
   `pro-api.coingecko.com`. With no key the public GeckoTerminal endpoints are used,
   rate-limited and cached, and everything still works.
-- **Attribution** is visible in the rail, the footer, every source popover and the
-  receipt, linked to `coingecko.com`.
+- **Attribution** ("Data by CoinGecko") is visible in the source strip, the footer,
+  every source popover and the share card, linked to `coingecko.com`.
 
 ## How Solana is used
 
@@ -202,6 +202,8 @@ previous entry, and if every wallet fails the file is left untouched.
 
 ## What this does not know
 
+- `npm audit` reports `bigint-buffer` (via `@solana/spl-token`) with no
+  non-breaking fix. It only parses account data returned by the RPC node.
 - Pool reserves come from CoinGecko's index, not from the pool account at this
   second. The popover says when the index answered.
 - Concentrated pools (CLMM, DLMM) are modelled with a constant-product curve, which
@@ -228,15 +230,16 @@ MIT, see [LICENSE](LICENSE).
   (GeckoTerminal endpoints). This project is not affiliated with CoinGecko.
 - Swap quotes by [Jupiter](https://station.jup.ag/docs/apis/swap-api), lite API.
 - Balances by the Solana JSON-RPC.
-- Typefaces: Barlow, Barlow Condensed and IBM Plex Mono, all SIL Open Font License,
-  via Fontsource.
+- Typefaces: Inter and Inter Display by Rasmus Andersson, SIL Open Font License,
+  self-hosted (license in `public/fonts/`).
+- Photos in `public/photos/` are AI-generated for this project; no real people.
 
 Not financial advice.
 
 ![Token by token: one row per holding, with an expandable detail for where it sells](docs/manifest.png)
 
-![The cash-out receipt: shown, lost, you'd get](docs/receipt.png)
+![The share card: shown, lost, you'd get, token by token](docs/receipt.png)
 
-![On a phone: the address box first, then the numbers, then a four-column table](docs/mobile.png)
+![On a phone: the photo, then the numbers in two cards](docs/mobile.png)
 
 Built for the Long Tail hackathon, Consumer track.

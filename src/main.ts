@@ -1,9 +1,3 @@
-import '@fontsource/barlow-condensed/latin-600.css';
-import '@fontsource/barlow-condensed/latin-700.css';
-import '@fontsource/barlow/latin-400.css';
-import '@fontsource/barlow/latin-500.css';
-import '@fontsource/ibm-plex-mono/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
 import './styles.css';
 
 import { cautionSentence, flagTone, gapSentence } from '../shared/copy.js';
@@ -28,7 +22,6 @@ import type {
   SourceRef,
   Totals,
 } from '../shared/types.js';
-import { drawBarcode, initScale } from './scale.js';
 import {
   base64FromBytes,
   bytesFromBase64,
@@ -47,7 +40,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   return node as T;
 };
 
-const scale = initScale(document.getElementById('scale') as unknown as SVGSVGElement);
 const popover = $('source-popover') as HTMLElement & { showPopover: () => void };
 
 /** What is painted on the page right now: a snapshot or the live result. */
@@ -126,45 +118,93 @@ function moneyPair(value: number): DocumentFragment {
 
 /* ── headline ──────────────────────────────────────────────────── */
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const rolling = new WeakMap<HTMLElement, number>();
+
+/**
+ * Write a money figure. When the element already shows a different amount
+ * (a snapshot being replaced by the live report), roll the digits to the new
+ * value; with reduced motion, or with nothing on screen yet, write it at once.
+ * `null` clears the figure, which the CSS shows as a skeleton bar.
+ */
+function setMoney(element: HTMLElement, value: number | null): void {
+  const pending = rolling.get(element);
+  if (pending !== undefined) cancelAnimationFrame(pending);
+  rolling.delete(element);
+  if (value === null) {
+    delete element.dataset.value;
+    element.textContent = '';
+    return;
+  }
+  const from = element.dataset.value === undefined ? null : Number(element.dataset.value);
+  element.dataset.value = String(value);
+  if (from === null || from === value || reducedMotion.matches || document.hidden) {
+    element.textContent = money(value);
+    return;
+  }
+  const start = performance.now();
+  const duration = 700;
+  const step = (now: number): void => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - (1 - t) ** 3;
+    element.textContent = money(t < 1 ? from + (value - from) * eased : value);
+    if (t < 1) rolling.set(element, requestAnimationFrame(step));
+    else rolling.delete(element);
+  };
+  rolling.set(element, requestAnimationFrame(step));
+}
+
+/** A stat tile: one big figure, and an optional small line under it. */
+function paintTile(id: string, figure: Node | string, small?: string): void {
+  const value = node('span', 'tile-figure');
+  value.append(figure);
+  const parts: Node[] = [value];
+  if (small) parts.push(node('span', 'tile-small', small));
+  $(id).replaceChildren(...parts);
+}
+
 function paintTotals(next: Totals): void {
   const has = next.markedUsd > 0;
-  $('fig-mark').textContent = has ? money(next.markedUsd) : '$—';
-  $('fig-net').textContent = has ? money(next.cashableUsd) : '$—';
-  $('fig-strip').hidden = !has;
+  setMoney($('fig-mark'), has ? next.markedUsd : null);
+  setMoney($('fig-net'), has ? next.cashableUsd : null);
+  $('figures').dataset.ready = String(has);
+  $('fig-strip').dataset.ready = String(has);
 
-  $('strip-lost').textContent = has ? `${money(next.lostUsd)} (${pct(next.haircutPct, 1)})` : '—';
-  $('strip-unsellable').textContent =
-    next.unsellableCount > 0
-      ? `${next.unsellableCount}, ${money(next.unsellableUsd)} shown`
-      : 'none';
-  $('strip-unpriced').textContent = String(next.unpricedCount);
-  $('strip-hard').textContent =
-    next.hardToSellCount > 0
-      ? `${next.hardToSellCount}, ${money(next.hardToSellUsd)} shown`
-      : 'none';
+  // The two-part bar: ink for what you'd get, red-tinted for what is lost.
+  const share = has ? Math.max(0, Math.min(1, next.cashableUsd / next.markedUsd)) : 1;
+  $('split-get').style.setProperty('--share', String(share));
+  $('split-lost').textContent = has ? `−${pct(next.haircutPct, 1)}` : '';
+
+  if (has) {
+    paintTile('strip-lost', moneyPair(next.lostUsd), `${pct(next.haircutPct, 1)} of what wallets show`);
+    paintTile(
+      'strip-unsellable',
+      String(next.unsellableCount),
+      next.unsellableCount > 0 ? `${money(next.unsellableUsd)} shown` : 'none',
+    );
+    paintTile('strip-unpriced', String(next.unpricedCount));
+    paintTile(
+      'strip-hard',
+      String(next.hardToSellCount),
+      next.hardToSellCount > 0 ? `${money(next.hardToSellUsd)} shown` : 'none',
+    );
+  } else {
+    for (const id of ['strip-lost', 'strip-unsellable', 'strip-unpriced', 'strip-hard']) {
+      $(id).replaceChildren();
+    }
+  }
 
   if (has) $('fig-sub').textContent = gapSentence(next);
   const caution = cautionSentence(next);
   $('fig-caution').hidden = !has || !caution;
   $('fig-caution').textContent = caution ?? '';
-
-  scale.update({
-    markedUsd: next.markedUsd,
-    cashableUsd: next.cashableUsd,
-    haircutPct: has ? next.haircutPct : 0,
-  });
 }
 
 function paintEmpty(message: string): void {
-  $('fig-mark').textContent = '$—';
-  $('fig-net').textContent = '$—';
-  $('fig-strip').hidden = true;
-  $('fig-caution').hidden = true;
+  paintTotals(summarize([]));
   $('fig-sub').textContent = message;
-  scale.update({ markedUsd: 0, cashableUsd: 0, haircutPct: 0 });
   $('manifest-table').hidden = true;
   $('empty-state').hidden = false;
-  $('empty-state').textContent = message;
 }
 
 /* ── manifest rows ─────────────────────────────────────────────── */
@@ -286,6 +326,13 @@ function detailContent(holding: Holding): HTMLElement {
   return wrap;
 }
 
+/** Badge colour: loss red for "gets nothing", caution amber, green for a routed sale, grey otherwise. */
+function badgeTone(flag: string): 'hard' | 'warn' | 'ok' | 'plain' {
+  const tone = flagTone(flag);
+  if (tone !== 'plain') return tone;
+  return flag.startsWith('sold on ') || flag === 'priced by Jupiter only' ? 'ok' : 'plain';
+}
+
 function tokenCell(holding: Holding, detailId: string): HTMLTableCellElement {
   const cell = node('td', 'cell-token');
   const wrap = node('div', 'token-cell');
@@ -296,8 +343,8 @@ function tokenCell(holding: Holding, detailId: string): HTMLTableCellElement {
     img.src = holding.image;
     img.alt = '';
     img.loading = 'lazy';
-    img.width = 22;
-    img.height = 22;
+    img.width = 28;
+    img.height = 28;
     img.addEventListener('error', () => img.remove(), { once: true });
     mark.append(img);
   }
@@ -324,10 +371,14 @@ function tokenCell(holding: Holding, detailId: string): HTMLTableCellElement {
   names.append(toggle);
   names.append(node('span', 'token-full', holding.name));
 
-  if (holding.flags.length) {
+  const badges = holding.flags.map((flag) => ({ text: flag, tone: badgeTone(flag) }));
+  if (holding.check?.status === 'ok' && holding.cg.status !== 'jup-fallback') {
+    badges.push({ text: 'Jupiter route found', tone: 'ok' });
+  }
+  if (badges.length) {
     const flags = node('p', 'flag-row');
-    for (const flag of holding.flags) {
-      flags.append(node('span', `flag ${flagTone(flag)}`, flag));
+    for (const badge of badges) {
+      flags.append(node('span', `flag ${badge.tone}`, badge.text));
     }
     names.append(flags);
   }
@@ -455,19 +506,12 @@ function renderManifest(next: Portfolio): void {
   $('footnote').hidden = scoped.length === 0;
 }
 
-/* ── ticket, receipt, sources ──────────────────────────────────── */
-
-function ticketNumber(address: string): string {
-  let h = 0;
-  for (let i = 0; i < address.length; i++) h = (h * 31 + address.charCodeAt(i)) >>> 0;
-  return String((h % 9000) + 1000);
-}
+/* ── summary card, share card, sources ─────────────────────────── */
 
 function paintTicket(next: Portfolio, totalsNow: Totals, finishedAt: string): void {
   checkedAt = finishedAt;
   $('ticket-wrap').hidden = false;
-  $('ticket-title').textContent = `No. ${ticketNumber(next.address)}`;
-  $('ticket-holder').textContent = `wallet ${shortAddress(next.address, 6, 6)}`;
+  $('ticket-holder').textContent = `Wallet ${shortAddress(next.address, 6, 6)}`;
   $('ticket-time').textContent = `checked ${stamp(finishedAt)}`;
   $('ticket-gross').textContent = money(totalsNow.markedUsd);
   $('ticket-tare').textContent = `−${money(Math.max(0, totalsNow.lostUsd))}`;
@@ -476,10 +520,9 @@ function paintTicket(next: Portfolio, totalsNow: Totals, finishedAt: string): vo
     totalsNow.markedUsd > 0
       ? gapSentence(totalsNow)
       : 'Nothing in this wallet has a price to sell at.';
-  drawBarcode(document.getElementById('barcode') as unknown as SVGSVGElement, `${next.address}:${finishedAt}`);
 
   $('rail-sol').textContent =
-    next.solPriceUsd !== null ? `SOL $${next.solPriceUsd.toFixed(2)}` : 'SOL —';
+    next.solPriceUsd !== null ? `SOL $${next.solPriceUsd.toFixed(2)}` : 'SOL price not found';
   $('foot-time').textContent = `checked ${stamp(finishedAt)}`;
 }
 
@@ -532,7 +575,7 @@ function buildReceipt(next: Portfolio, totalsNow: Totals): void {
   $('receipt-lost').textContent = `−${money(Math.max(0, totalsNow.lostUsd))}`;
   $('receipt-total').textContent = money(totalsNow.cashableUsd);
   $('receipt-gap').textContent = gapSentence(totalsNow);
-  $('receipt-meta').textContent = `ticket ${ticketNumber(next.address)}, wallet ${shortAddress(next.address, 6, 6)}, checked ${stamp(checkedAt || next.fetchedAt)}`;
+  $('receipt-meta').textContent = `Wallet ${shortAddress(next.address, 6, 6)}, checked ${stamp(checkedAt || next.fetchedAt)}`;
 }
 
 /** Paint a finished report: hero, rows, ticket, sources and receipt. */
@@ -543,6 +586,7 @@ function paintFinished(next: Portfolio, totalsNow: Totals, finishedAt: string): 
   paintTicket(next, totalsNow, finishedAt);
   paintSources(next);
   buildReceipt(next, totalsNow);
+  $<HTMLButtonElement>('receipt-open').disabled = false;
   $('rent-summary').hidden = false;
   $('rent-empty').textContent = String(next.emptyAccounts.length);
 }
@@ -553,6 +597,15 @@ function setProgress(text: string, count = ''): void {
   $('progress').hidden = false;
   $('progress-text').textContent = text;
   $('progress-count').textContent = count;
+  // "3/20" fills the bar to 15%; with no count the bar runs as an indeterminate sweep.
+  const parts = /^(\d+)\/(\d+)$/.exec(count);
+  const fill = $('progress-fill');
+  if (parts && Number(parts[2]) > 0) {
+    fill.dataset.mode = 'known';
+    fill.style.setProperty('--done', String(Number(parts[1]) / Number(parts[2])));
+  } else {
+    fill.dataset.mode = 'unknown';
+  }
 }
 
 function stopStream(): void {
@@ -591,10 +644,13 @@ function check(address: string): void {
   holdingSnapshot = false;
   expanded.clear();
   setProgress('Starting the check');
+  // Back to skeletons: a new wallet's figures must not roll from the last one's.
+  paintTotals(summarize([]));
   $('fig-snapshot').hidden = true;
   $('empty-state').hidden = true;
   $('manifest-table').hidden = true;
   $('ticket-wrap').hidden = true;
+  $<HTMLButtonElement>('receipt-open').disabled = true;
   $('dust').hidden = true;
   $('rent-summary').hidden = true;
   $('fig-sub').textContent = 'Reading balances, prices and markets. A wallet with many tokens takes about a minute.';
@@ -901,11 +957,39 @@ function wire(): void {
   $('rent-build').addEventListener('click', () => void buildRent());
   $('rent-sign').addEventListener('click', () => void signRent());
 
+  $('nav-check').addEventListener('click', (event) => {
+    event.preventDefault();
+    address.focus();
+    address.select();
+  });
+
+  const dialog = $('receipt-dialog') as HTMLDialogElement;
   $('receipt-open').addEventListener('click', () => {
     if (!portfolio) return;
-    const dialog = $('receipt-dialog') as HTMLDialogElement;
     dialog.showModal();
+    // The close button takes focus; keep the card scrolled to its top.
+    dialog.scrollTop = 0;
+    dialog.querySelectorAll<HTMLElement>('*').forEach((el) => {
+      if (el.scrollTop) el.scrollTop = 0;
+    });
   });
+  // closedby="any" closes on a backdrop click where supported; elsewhere,
+  // close when both the press and the release land outside the card.
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (event: PointerEvent): boolean => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom
+      );
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (event) => {
+      pressedOutside = outside(event);
+    });
+    dialog.addEventListener('pointerup', (event) => {
+      if (pressedOutside && outside(event)) dialog.close();
+    });
+  }
   $('receipt-close').addEventListener('click', () => {
     ($('receipt-dialog') as HTMLDialogElement).close();
   });
